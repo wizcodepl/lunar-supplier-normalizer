@@ -12,7 +12,8 @@ use WizcodePl\LunarProductNormalizer\Contracts\PipelineRouter;
  * (HTTP, plik, queue, cokolwiek + ewentualny dedup, kształt initialnego bagu).
  *
  * AbstractDriver::run() iteruje State'y, pyta Router o pipeline, woła pipeline, respektuje
- * limit. Nic o kształcie rekordów dostawcy nie wie — to detal subklasy.
+ * limit. Zwraca PipelineRun z licznikami per stage + timing — komenda/admin może pokazać
+ * tabelkę po zakończeniu.
  *
  * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa pętlę
  * zanim subklasa załaduje wszystko).
@@ -23,19 +24,28 @@ abstract class AbstractDriver
         protected readonly PipelineRouter $router,
     ) {}
 
-    final public function run(?int $limit = null): void
+    final public function run(?int $limit = null): PipelineRun
     {
+        $run = new PipelineRun;
         $processed = 0;
 
         foreach ($this->loadStates() as $state) {
+            $state->set('_run', $run);
+
             $pipeline = $this->router->route($state);
             $pipeline?->run($state);
 
+            $run->processed();
+
             $processed++;
             if ($limit !== null && $processed >= $limit) {
-                return;
+                break;
             }
         }
+
+        $run->finish();
+
+        return $run;
     }
 
     /**

@@ -12,26 +12,39 @@ use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
  * are static-method classes with the signature `public static function run(State $state): void`;
  * they read their inputs from the State bag and write outputs back.
  *
- * State is built upstream (Synchronizer/Router) and handed to run() — the pipeline
- * itself doesn't seed it, so concrete pipelines have nothing to override beyond
- * stages() and (optionally) onStageError().
+ * State is built upstream (Driver) and handed to run() — the pipeline itself doesn't
+ * seed it, so concrete pipelines have nothing to override beyond stages() and
+ * (optionally) onStageError().
+ *
+ * Jeśli Driver wrzucił PipelineRun pod kluczem `_run`, AbstractPipeline tickuje
+ * liczniki per stage (entered/exited/stopped/failed). Bez `_run` w State nadal
+ * działa — null-safe.
  */
 abstract class AbstractPipeline implements Pipeline
 {
     final public function run(State $state): void
     {
+        $run = $state->get('_run');
+
         foreach ($this->stages() as $stage) {
+            $run?->entered($stage);
+
             try {
                 $stage::run($state);
             } catch (\Throwable $e) {
+                $run?->failed($stage);
                 $this->onStageError($stage, $e, $state);
 
                 return;
             }
 
             if ($state->isStopped()) {
+                $run?->stopped($stage);
+
                 return;
             }
+
+            $run?->exited($stage);
         }
     }
 
