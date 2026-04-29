@@ -1,0 +1,37 @@
+{
+    "name": "wizcodepl/lunar-product-normalizer",
+    "description": "Pipeline contracts for normalizing supplier product feeds into Lunar.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["lunar", "lunarphp", "laravel", "ecommerce", "pim", "normalization", "pipeline", "etl"],
+    "authors": [
+        {
+            "name": "Wizcode",
+            "homepage": "https://wizcode.pl"
+        }
+    ],
+    "require": {
+        "php": "^8.2"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "phpunit/phpunit": "^11.0"
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "format": "vendor/bin/pint",
+        "format:check": "vendor/bin/pint --test"
+    },
+    "autoload": {
+        "psr-4": {
+            "WizcodePl\\LunarProductNormalizer\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "WizcodePl\\LunarProductNormalizer\\Tests\\": "tests/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
