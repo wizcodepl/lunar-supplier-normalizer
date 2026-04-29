@@ -2,11 +2,12 @@
 
 Pipeline contracts and driver framework for normalizing supplier product feeds into Lunar.
 
-The package ships only the framework — contracts, base classes, run statistics, discovery
-helper. Concrete drivers, pipelines, stages, and supplier clients live in the consuming
-application.
+The package ships only the framework — a `Pipeline` contract, base classes for concrete
+drivers and pipelines, run statistics, and a Laravel artisan command. Concrete drivers,
+pipelines, stages, and supplier clients live in the consuming application.
 
-Zero Laravel coupling, zero Lunar coupling, pure PHP 8.2+.
+Pure PHP 8.2+ at the core; Laravel 11/12 only for the optional artisan command + service
+provider.
 
 ## Install
 
@@ -19,22 +20,23 @@ composer require wizcodepl/lunar-product-normalizer
 ```
 WizcodePl\LunarProductNormalizer\
 ├── Contracts\Pipeline                interface — run(State $state): void
-├── Contracts\PipelineRouter          interface — route(State $state): ?Pipeline
 ├── State                             mutable bag passed between stages
-├── AbstractPipeline                  base class running stages with try/catch + stop check
-├── AbstractDriver                    base class loading records and dispatching
+├── AbstractPipeline                  base — runs stages with try/catch + stop check
+├── AbstractDriver                    base — loads records, dispatches via pipelineFor()
 ├── PipelineRun                       per-run + per-stage counters and timing
-└── PipelineDiscovery                 convention-based *Pipeline class scanner
+└── Laravel\
+    ├── NormalizerServiceProvider     auto-discovered Laravel SP
+    └── SyncCommand                   `php artisan normalizer:sync {driver}`
 ```
 
 ## Concept
 
 ```
 Driver         iterates State'y from supplier source
-   │           (HTTP API, file, queue — whatever loadStates() yields)
+   │           (loadStates() yields a State per record — HTTP API, file, queue, anything)
    ▼
-PipelineRouter decides which Pipeline class handles each State
-   │           (per-record routing — match on rawData content)
+Driver         decides which Pipeline class handles each State
+   │           (pipelineFor() — write any logic; null = skip)
    ▼
 Pipeline       runs ordered Stages over the State
    │           (each Stage reads inputs from State, writes outputs back)
@@ -48,7 +50,6 @@ PipelineRun    accumulates stats: per-stage entered/exited/stopped/failed/durati
 use WizcodePl\LunarProductNormalizer\AbstractDriver;
 use WizcodePl\LunarProductNormalizer\AbstractPipeline;
 use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarProductNormalizer\Contracts\PipelineRouter;
 use WizcodePl\LunarProductNormalizer\State;
 
 // Stage — pure function over State
@@ -70,28 +71,26 @@ class BikesPipeline extends AbstractPipeline
     }
 }
 
-// Router — picks the Pipeline per record
-class MyRouter implements PipelineRouter
+// Driver — knows where records come from AND which pipeline gets each one
+class MyDriver extends AbstractDriver
 {
-    public function route(State $state): ?Pipeline
+    public function __construct(private MyClient $client) {}
+
+    protected function loadStates(): iterable
+    {
+        foreach ($this->client->fetchAll() as $record) {
+            yield new State(['rawData' => $record]);
+        }
+    }
+
+    protected function pipelineFor(State $state): ?Pipeline
     {
         return new BikesPipeline();
     }
 }
 
-// Driver — knows where records come from
-class MyDriver extends AbstractDriver
-{
-    protected function loadStates(): iterable
-    {
-        foreach ($this->fetchFromApi() as $record) {
-            yield new State(['rawData' => $record]);
-        }
-    }
-}
-
 // Run
-$driver = new MyDriver(new MyRouter());
+$driver = new MyDriver($client);
 $run = $driver->run(limit: 10);
 
 echo "Processed: {$run->getProcessed()}\n";
@@ -102,43 +101,17 @@ foreach ($run->getStages() as $stage => $stats) {
 }
 ```
 
-## Contracts
-
-### `Pipeline`
-
-```php
-interface Pipeline
-{
-    public function run(State $state): void;
-}
-```
-
-Most users extend `AbstractPipeline` instead of implementing the interface directly.
-
-### `PipelineRouter`
-
-```php
-interface PipelineRouter
-{
-    public function route(State $state): ?Pipeline;
-}
-```
-
-Returning `null` skips the record (Driver still counts it as processed). Returning a
-`Pipeline` instance hands the record over.
-
 ## State
 
 Mutable bag, used per-record:
 
 ```php
 $state = new State(['rawData' => $apiRecord]);
-$state->get('rawData');                           // read
+$state->get('rawData');                           // read (with optional default)
 $state->set('baseData', [...]);                   // write
 $state->has('product');                           // boolean (true even if value is null)
 $state->stop();                                   // graceful short-circuit (no exception)
 $state->isStopped();                              // checked between stages
-$state->keys();                                   // ['rawData', 'baseData', …]
 ```
 
 The Driver injects a `PipelineRun` instance under the reserved key `_run`. Don't write to
@@ -169,7 +142,8 @@ class BikesPipeline extends AbstractPipeline
 ```
 
 Per-stage flow inside `run()`:
-1. Increment `entered` counter
+
+1. Increment `entered` counter on the active `PipelineRun`
 2. `try { Stage::run($state) } catch (\Throwable $e) { onStageError(); return; }`
 3. Record duration
 4. If `$state->isStopped()` → increment `stopped`, return
@@ -177,17 +151,13 @@ Per-stage flow inside `run()`:
 
 ## AbstractDriver
 
-Drivers know **how** to load records. Override `loadStates()` to yield `State` instances:
+Drivers know **how** to load records and **which** pipeline gets each one. Override
+`loadStates()` to yield `State` instances and `pipelineFor()` to pick the pipeline:
 
 ```php
 class MyDriver extends AbstractDriver
 {
-    public function __construct(
-        private MyClient $client,
-        PipelineRouter $router,
-    ) {
-        parent::__construct($router);
-    }
+    public function __construct(private MyClient $client) {}
 
     protected function loadStates(): iterable
     {
@@ -195,11 +165,17 @@ class MyDriver extends AbstractDriver
             yield new State(['rawData' => $record]);
         }
     }
+
+    protected function pipelineFor(State $state): ?Pipeline
+    {
+        // Look at $state->get('rawData') and pick — any logic.
+        return new BikesPipeline();
+    }
 }
 ```
 
-`run(?int $limit = null): PipelineRun` walks `loadStates()`, dispatches each State through
-the router, breaks when limit reached. Generator + early break = lazy fetching.
+`run(?int $limit = null): PipelineRun` walks `loadStates()`, calls `pipelineFor()` per
+state, breaks when limit reached. Generator + early break = lazy fetching.
 
 ## PipelineRun
 
@@ -218,26 +194,37 @@ $run->getStages();                                // all stages, insertion order
 $run->toArray();                                  // serializable for DB / JSON / log
 ```
 
-Reading the counters: `entered - exited - stopped - failed` should be 0 per stage at the
-end. A high `failed` for a specific stage tells you exactly where things break.
+`entered - exited - stopped - failed` should be 0 per stage at the end. A high `failed`
+on a specific stage tells you exactly where things break.
 
-## PipelineDiscovery
+## Laravel — `php artisan normalizer:sync {driver}`
 
-Convention-based scanner: finds every concrete class under a root namespace whose short
-name ends with `Pipeline` and that implements the contract.
+The package ships an auto-discovered service provider with one artisan command. Register
+your drivers in the published config:
 
-```php
-use WizcodePl\LunarProductNormalizer\PipelineDiscovery;
-
-$pipelines = PipelineDiscovery::discover(
-    directory: app_path('SupplierPipelines/Polsport'),
-    rootNamespace: 'App\\SupplierPipelines\\Polsport',
-);
-// → ['App\SupplierPipelines\Polsport\BikesPipeline\BikesPipeline', …]
+```bash
+php artisan vendor:publish --tag=lunar-product-normalizer-config
 ```
 
-Useful for admin UIs listing available pipelines, validation, or smoke tests checking that
-your pipelines all wire up.
+```php
+// config/lunar-product-normalizer.php
+return [
+    'drivers' => [
+        'polsport' => App\SupplierPipelines\Polsport\PolsportDriver::class,
+        'acme'     => App\SupplierPipelines\Acme\AcmeDriver::class,
+    ],
+];
+```
+
+Then:
+
+```bash
+php artisan normalizer:sync polsport
+php artisan normalizer:sync polsport --limit=10
+```
+
+The command resolves the driver through the container (so its constructor dependencies
+auto-wire), calls `run()`, and prints a per-stage stats table at the end.
 
 ## License
 

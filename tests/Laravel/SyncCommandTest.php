@@ -8,8 +8,6 @@ use Orchestra\Testbench\TestCase;
 use WizcodePl\LunarProductNormalizer\Laravel\NormalizerServiceProvider;
 use WizcodePl\LunarProductNormalizer\State;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\IterableDriver;
-use WizcodePl\LunarProductNormalizer\Tests\Fixtures\NullRouter;
-use WizcodePl\LunarProductNormalizer\Tests\Fixtures\PassthroughRouter;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\RecordingPipeline;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\Stages\Append1Stage;
 
@@ -47,15 +45,13 @@ class SyncCommandTest extends TestCase
 
     public function test_runs_registered_driver_and_prints_stats(): void
     {
-        // Bind driver przez container — IterableDriver potrzebuje router + states.
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $router = new PassthroughRouter($pipeline);
         $states = [
             new State(['id' => 1, 'log' => []]),
             new State(['id' => 2, 'log' => []]),
         ];
 
-        $this->app->bind(IterableDriver::class, fn () => new IterableDriver($router, $states));
+        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $states));
         config()->set('lunar-product-normalizer.drivers.test', IterableDriver::class);
 
         $this->artisan('normalizer:sync', ['driver' => 'test'])
@@ -67,7 +63,6 @@ class SyncCommandTest extends TestCase
     public function test_respects_limit_option(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $router = new PassthroughRouter($pipeline);
 
         $generator = (function () {
             for ($i = 1; $i <= 100; $i++) {
@@ -75,7 +70,7 @@ class SyncCommandTest extends TestCase
             }
         })();
 
-        $this->app->bind(IterableDriver::class, fn () => new IterableDriver($router, $generator));
+        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $generator));
         config()->set('lunar-product-normalizer.drivers.test', IterableDriver::class);
 
         $this->artisan('normalizer:sync', ['driver' => 'test', '--limit' => 5])
@@ -83,10 +78,9 @@ class SyncCommandTest extends TestCase
             ->assertExitCode(0);
     }
 
-    public function test_handles_empty_driver_list(): void
+    public function test_handles_empty_state_stream(): void
     {
-        $router = new NullRouter;
-        $this->app->bind(IterableDriver::class, fn () => new IterableDriver($router, []));
+        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => null, []));
         config()->set('lunar-product-normalizer.drivers.empty', IterableDriver::class);
 
         $this->artisan('normalizer:sync', ['driver' => 'empty'])

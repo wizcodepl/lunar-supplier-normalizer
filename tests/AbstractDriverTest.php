@@ -7,8 +7,6 @@ namespace WizcodePl\LunarProductNormalizer\Tests;
 use PHPUnit\Framework\TestCase;
 use WizcodePl\LunarProductNormalizer\State;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\IterableDriver;
-use WizcodePl\LunarProductNormalizer\Tests\Fixtures\NullRouter;
-use WizcodePl\LunarProductNormalizer\Tests\Fixtures\PassthroughRouter;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\RecordingPipeline;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\Stages\Append1Stage;
 use WizcodePl\LunarProductNormalizer\Tests\Fixtures\Stages\CapturingStage;
@@ -24,8 +22,7 @@ class AbstractDriverTest extends TestCase
     public function test_runs_each_state_through_routed_pipeline(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $router = new PassthroughRouter($pipeline);
-        $driver = new IterableDriver($router, [
+        $driver = new IterableDriver(fn () => $pipeline, [
             new State(['id' => 1, 'log' => []]),
             new State(['id' => 2, 'log' => []]),
             new State(['id' => 3, 'log' => []]),
@@ -41,7 +38,6 @@ class AbstractDriverTest extends TestCase
     public function test_respects_limit_and_stops_iterating_early(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $router = new PassthroughRouter($pipeline);
 
         $generator = (function () {
             for ($i = 1; $i <= 100; $i++) {
@@ -49,7 +45,7 @@ class AbstractDriverTest extends TestCase
             }
         })();
 
-        $driver = new IterableDriver($router, $generator);
+        $driver = new IterableDriver(fn () => $pipeline, $generator);
 
         $run = $driver->run(limit: 5);
 
@@ -57,25 +53,23 @@ class AbstractDriverTest extends TestCase
         $this->assertSame(5, $run->statsFor(Append1Stage::class)['entered']);
     }
 
-    public function test_skips_state_when_router_returns_null(): void
+    public function test_skips_state_when_route_returns_null(): void
     {
-        $router = new NullRouter;
-        $driver = new IterableDriver($router, [
+        $driver = new IterableDriver(fn () => null, [
             new State(['id' => 1]),
             new State(['id' => 2]),
         ]);
 
         $run = $driver->run();
 
-        $this->assertSame(2, $run->getProcessed(), 'processed liczy wszystko co driver iteruje, niezależnie od routera');
-        $this->assertSame([], $run->getStages(), 'router zwrócił null → żaden pipeline nie odpalił, stages puste');
+        $this->assertSame(2, $run->getProcessed(), 'processed liczy wszystko co driver iteruje, niezależnie od pipelineFor');
+        $this->assertSame([], $run->getStages(), 'pipelineFor zwrócił null → żaden pipeline nie odpalił, stages puste');
     }
 
     public function test_injects_pipeline_run_into_each_state(): void
     {
         $pipeline = new RecordingPipeline([CapturingStage::class]);
-        $router = new PassthroughRouter($pipeline);
-        $driver = new IterableDriver($router, [
+        $driver = new IterableDriver(fn () => $pipeline, [
             new State(['id' => 1]),
             new State(['id' => 2]),
         ]);
@@ -89,7 +83,7 @@ class AbstractDriverTest extends TestCase
 
     public function test_returns_pipeline_run_with_finished_at_set(): void
     {
-        $driver = new IterableDriver(new NullRouter, []);
+        $driver = new IterableDriver(fn () => null, []);
 
         $run = $driver->run();
 
@@ -99,7 +93,7 @@ class AbstractDriverTest extends TestCase
 
     public function test_handles_empty_state_stream(): void
     {
-        $driver = new IterableDriver(new NullRouter, []);
+        $driver = new IterableDriver(fn () => null, []);
 
         $run = $driver->run();
 

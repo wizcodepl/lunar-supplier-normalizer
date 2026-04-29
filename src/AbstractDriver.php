@@ -18,10 +18,6 @@ use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
  *
  * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa
  * pętlę zanim subklasa załaduje wszystko).
- *
- * Subklasa MOŻE delegować routing do osobnego obiektu implementującego
- * Contracts\PipelineRouter — wtedy pipelineFor() zwraca `$this->router->route($state)`.
- * Albo decyduje inline. Paczka się nie wtrąca.
  */
 abstract class AbstractDriver
 {
