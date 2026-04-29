@@ -11,13 +11,15 @@ use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
  * per-stage try/catch, the early-stop check, and the optional error hook. Stages
  * are static-method classes with the signature `public static function run(State $state): void`;
  * they read their inputs from the State bag and write outputs back.
+ *
+ * State is built upstream (Synchronizer/Router) and handed to run() — the pipeline
+ * itself doesn't seed it, so concrete pipelines have nothing to override beyond
+ * stages() and (optionally) onStageError().
  */
 abstract class AbstractPipeline implements Pipeline
 {
-    final public function run(array $rawData): void
+    final public function run(State $state): void
     {
-        $state = $this->initialState($rawData);
-
         foreach ($this->stages() as $stage) {
             try {
                 $stage::run($state);
@@ -40,16 +42,6 @@ abstract class AbstractPipeline implements Pipeline
      * @return array<int, class-string>
      */
     abstract protected function stages(): array;
-
-    /**
-     * Build the initial State for a run. Default seeds 'rawData' only; override
-     * to inject pipeline-instance dependencies (e.g. ProductType) into the bag
-     * so stages can pick them up by key.
-     */
-    protected function initialState(array $rawData): State
-    {
-        return new State(['rawData' => $rawData]);
-    }
 
     /**
      * Called when a stage throws. Default is silent — the pipeline run aborts
