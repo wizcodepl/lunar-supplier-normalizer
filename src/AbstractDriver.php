@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace WizcodePl\LunarProductNormalizer;
 
-use WizcodePl\LunarProductNormalizer\Contracts\PipelineRouter;
+use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
 
 /**
- * Driver = źródło State'ów dla normalizera. Konkretny driver (per dostawca) implementuje
- * loadStates() — odpowiada za to skąd brać dane i jak skonstruować z nich początkowy State
- * (HTTP, plik, queue, cokolwiek + ewentualny dedup, kształt initialnego bagu).
+ * Driver = źródło State'ów + routing do pipeline'ów.
  *
- * AbstractDriver::run() iteruje State'y, pyta Router o pipeline, woła pipeline, respektuje
- * limit. Zwraca PipelineRun z licznikami per stage + timing — komenda/admin może pokazać
- * tabelkę po zakończeniu.
+ *   loadStates()    — skąd brać dane i jak skonstruować State (HTTP, plik, queue,
+ *                     dedup, kształt initialnego bagu)
+ *   pipelineFor()   — który pipeline przyjmuje dany State (zwraca null = skip)
  *
- * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa pętlę
- * zanim subklasa załaduje wszystko).
+ * AbstractDriver::run() iteruje State'y z loadStates(), per State pyta pipelineFor(),
+ * woła pipeline, respektuje limit. Zwraca PipelineRun z licznikami per stage + timing.
+ *
+ * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa
+ * pętlę zanim subklasa załaduje wszystko).
+ *
+ * Subklasa MOŻE delegować routing do osobnego obiektu implementującego
+ * Contracts\PipelineRouter — wtedy pipelineFor() zwraca `$this->router->route($state)`.
+ * Albo decyduje inline. Paczka się nie wtrąca.
  */
 abstract class AbstractDriver
 {
-    public function __construct(
-        protected readonly PipelineRouter $router,
-    ) {}
-
     final public function run(?int $limit = null): PipelineRun
     {
         $run = new PipelineRun;
@@ -32,7 +33,7 @@ abstract class AbstractDriver
         foreach ($this->loadStates() as $state) {
             $state->set('_run', $run);
 
-            $pipeline = $this->router->route($state);
+            $pipeline = $this->pipelineFor($state);
             $pipeline?->run($state);
 
             $run->processed();
@@ -52,4 +53,6 @@ abstract class AbstractDriver
      * @return iterable<int, State>
      */
     abstract protected function loadStates(): iterable;
+
+    abstract protected function pipelineFor(State $state): ?Pipeline;
 }
