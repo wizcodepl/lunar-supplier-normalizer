@@ -23,7 +23,7 @@ namespace WizcodePl\LunarProductNormalizer;
  */
 final class PipelineRun
 {
-    /** @var array<class-string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}> */
+    /** @var array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}> */
     private array $stages = [];
 
     private \DateTimeImmutable $startedAt;
@@ -116,7 +116,7 @@ final class PipelineRun
     }
 
     /**
-     * @return array<class-string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>
+     * @return array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>
      */
     public function getStages(): array
     {
@@ -124,7 +124,7 @@ final class PipelineRun
     }
 
     /**
-     * @return array{started_at: string, finished_at: ?string, duration: float, processed: int, stages: array<class-string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>}
+     * @return array{started_at: string, finished_at: ?string, duration: float, processed: int, stages: array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>}
      */
     public function toArray(): array
     {

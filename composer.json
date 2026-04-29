@@ -1,9 +1,9 @@
 {
     "name": "wizcodepl/lunar-product-normalizer",
-    "description": "Pipeline contracts for normalizing supplier product feeds into Lunar.",
+    "description": "Pipeline contracts and driver framework for normalizing supplier product feeds into Lunar.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["lunar", "lunarphp", "laravel", "ecommerce", "pim", "normalization", "pipeline", "etl"],
+    "keywords": ["lunar", "lunarphp", "laravel", "ecommerce", "pim", "normalization", "pipeline", "etl", "driver"],
     "authors": [
         {
             "name": "Wizcode",
@@ -15,10 +15,12 @@
     },
     "require-dev": {
         "laravel/pint": "^1.18",
+        "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^11.0"
     },
     "scripts": {
         "test": "vendor/bin/phpunit",
+        "stan": "vendor/bin/phpstan analyse --no-progress",
         "format": "vendor/bin/pint",
         "format:check": "vendor/bin/pint --test"
     },
