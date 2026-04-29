@@ -8,17 +8,15 @@ use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
 
 /**
  * Concrete pipelines extend this and declare their stages() — the base handles the
- * per-stage try/catch, the early-stop check, and the optional error hook. Stages
- * are static-method classes with the signature `public static function run(State $state): void`;
- * they read their inputs from the State bag and write outputs back.
+ * per-stage try/catch, the early-stop check, the optional error hook, and per-stage
+ * timing. Stages są klasami z `public static function run(State $state): void` —
+ * czytają z bagu, dopisują do bagu.
  *
- * State is built upstream (Driver) and handed to run() — the pipeline itself doesn't
- * seed it, so concrete pipelines have nothing to override beyond stages() and
- * (optionally) onStageError().
+ * State jest budowany przez Drivera i wstrzykiwany — pipeline sam nic nie sieje.
+ * Concrete pipeline ma do override'u tylko stages() i (opcjonalnie) onStageError().
  *
  * Jeśli Driver wrzucił PipelineRun pod kluczem `_run`, AbstractPipeline tickuje
- * liczniki per stage (entered/exited/stopped/failed). Bez `_run` w State nadal
- * działa — null-safe.
+ * liczniki + akumuluje czas per stage. Bez `_run` w State nadal działa — null-safe.
  */
 abstract class AbstractPipeline implements Pipeline
 {
@@ -28,15 +26,19 @@ abstract class AbstractPipeline implements Pipeline
 
         foreach ($this->stages() as $stage) {
             $run?->entered($stage);
+            $start = microtime(true);
 
             try {
                 $stage::run($state);
             } catch (\Throwable $e) {
+                $run?->stageDuration($stage, microtime(true) - $start);
                 $run?->failed($stage);
                 $this->onStageError($stage, $e, $state);
 
                 return;
             }
+
+            $run?->stageDuration($stage, microtime(true) - $start);
 
             if ($state->isStopped()) {
                 $run?->stopped($stage);
