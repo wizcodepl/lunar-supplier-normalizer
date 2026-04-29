@@ -7,12 +7,15 @@ namespace WizcodePl\LunarProductNormalizer;
 use WizcodePl\LunarProductNormalizer\Contracts\PipelineRouter;
 
 /**
- * Driver = źródło rekordów dla normalizera. Konkretny driver (per dostawca) implementuje
- * loadRecords() — odpowiada za to skąd brać produkty (HTTP, plik, queue, cokolwiek).
+ * Driver = źródło State'ów dla normalizera. Konkretny driver (per dostawca) implementuje
+ * loadStates() — odpowiada za to skąd brać dane i jak skonstruować z nich początkowy State
+ * (HTTP, plik, queue, cokolwiek + ewentualny dedup, kształt initialnego bagu).
  *
- * AbstractDriver::run() bierze rekord po rekordzie, deduplikuje po `uniqueBy()`,
- * stosuje limit, buduje State, pyta Router o pipeline, woła pipeline. Nic Laravel-owego,
- * nic Lunar-owego — pure PHP. Generator w loadRecords() pozwala leniwe ładowanie.
+ * AbstractDriver::run() iteruje State'y, pyta Router o pipeline, woła pipeline, respektuje
+ * limit. Nic o kształcie rekordów dostawcy nie wie — to detal subklasy.
+ *
+ * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa pętlę
+ * zanim subklasa załaduje wszystko).
  */
 abstract class AbstractDriver
 {
@@ -22,19 +25,9 @@ abstract class AbstractDriver
 
     final public function run(?int $limit = null): void
     {
-        $seen = [];
         $processed = 0;
 
-        foreach ($this->loadRecords() as $record) {
-            $id = $record[$this->uniqueBy()] ?? null;
-            if ($id !== null) {
-                if (isset($seen[$id])) {
-                    continue;
-                }
-                $seen[$id] = true;
-            }
-
-            $state = new State(['rawData' => $record]);
+        foreach ($this->loadStates() as $state) {
             $pipeline = $this->router->route($state);
             $pipeline?->run($state);
 
@@ -46,18 +39,7 @@ abstract class AbstractDriver
     }
 
     /**
-     * Yield-uje surowe rekordy z dostawcy. Generator → ładowanie leniwe (przy limicie
-     * driver przerywa pętlę zanim załaduje wszystko).
-     *
-     * @return iterable<int, array<string, mixed>>
+     * @return iterable<int, State>
      */
-    abstract protected function loadRecords(): iterable;
-
-    /**
-     * Klucz po którym deduplikujemy rekordy w obrębie jednego run(). Domyślnie 'Id'.
-     */
-    protected function uniqueBy(): string
-    {
-        return 'Id';
-    }
+    abstract protected function loadStates(): iterable;
 }
