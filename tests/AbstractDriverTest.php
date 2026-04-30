@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 use WizcodePl\LaravelPipe\Tests\Fixtures\IterableDriver;
 use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
 use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
@@ -23,9 +23,9 @@ class AbstractDriverTest extends TestCase
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
         $driver = new IterableDriver(fn () => $pipeline, [
-            new State(['id' => 1, 'log' => []]),
-            new State(['id' => 2, 'log' => []]),
-            new State(['id' => 3, 'log' => []]),
+            new Item(['id' => 1, 'log' => []]),
+            new Item(['id' => 2, 'log' => []]),
+            new Item(['id' => 3, 'log' => []]),
         ]);
 
         $run = $driver->run();
@@ -41,7 +41,7 @@ class AbstractDriverTest extends TestCase
 
         $generator = (function () {
             for ($i = 1; $i <= 100; $i++) {
-                yield new State(['id' => $i, 'log' => []]);
+                yield new Item(['id' => $i, 'log' => []]);
             }
         })();
 
@@ -56,8 +56,8 @@ class AbstractDriverTest extends TestCase
     public function test_skips_state_when_route_returns_null(): void
     {
         $driver = new IterableDriver(fn () => null, [
-            new State(['id' => 1]),
-            new State(['id' => 2]),
+            new Item(['id' => 1]),
+            new Item(['id' => 2]),
         ]);
 
         $run = $driver->run();
@@ -71,8 +71,8 @@ class AbstractDriverTest extends TestCase
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
         $driver = new IterableDriver(fn () => $pipeline, [
-            new State(['id' => 1, 'log' => []]),
-            new State(['id' => 2, 'log' => []]),
+            new Item(['id' => 1, 'log' => []]),
+            new Item(['id' => 2, 'log' => []]),
         ]);
 
         $run = $driver->run();
@@ -93,9 +93,9 @@ class AbstractDriverTest extends TestCase
                 return $i === 2 ? null : $pipeline;
             },
             [
-                new State(['id' => 1, 'log' => []]),
-                new State(['id' => 2, 'log' => []]),
-                new State(['id' => 3, 'log' => []]),
+                new Item(['id' => 1, 'log' => []]),
+                new Item(['id' => 2, 'log' => []]),
+                new Item(['id' => 3, 'log' => []]),
             ],
         );
 
@@ -110,8 +110,8 @@ class AbstractDriverTest extends TestCase
     {
         $pipeline = new RecordingPipeline([CapturingStage::class]);
         $driver = new IterableDriver(fn () => $pipeline, [
-            new State(['id' => 1]),
-            new State(['id' => 2]),
+            new Item(['id' => 1]),
+            new Item(['id' => 2]),
         ]);
 
         $run = $driver->run();

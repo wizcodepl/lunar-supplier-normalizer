@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace WizcodePl\LaravelPipe\Tests\Fixtures\Stages;
 
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 
 class Append2Stage
 {
-    public static function run(State $state): void
+    public static function run(Item $item): void
     {
-        $log = $state->get('log', []);
+        $log = $item->get('log', []);
         $log[] = 'stage2';
-        $state->set('log', $log);
+        $item->set('log', $log);
     }
 }

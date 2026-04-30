@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace WizcodePl\LaravelPipe\Tests\Fixtures\Stages;
 
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 
 class FailingStage
 {
-    public static function run(State $state): void
+    public static function run(Item $item): void
     {
-        $state->fail('failed via state');
+        $item->fail('failed via state');
     }
 }

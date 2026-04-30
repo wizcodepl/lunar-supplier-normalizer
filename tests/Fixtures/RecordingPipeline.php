@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace WizcodePl\LaravelPipe\Tests\Fixtures;
 
 use WizcodePl\LaravelPipe\AbstractPipeline;
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 
 class RecordingPipeline extends AbstractPipeline
 {
@@ -24,7 +24,7 @@ class RecordingPipeline extends AbstractPipeline
         return $this->stagesList;
     }
 
-    protected function onStageError(string $stage, \Throwable $e, State $state): void
+    protected function onStageError(string $stage, \Throwable $e, Item $item): void
     {
         $this->errors[] = ['stage' => $stage, 'message' => $e->getMessage()];
     }

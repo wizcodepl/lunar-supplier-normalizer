@@ -56,7 +56,7 @@ class MakePipeCommand extends Command
 
         $this->newLine();
         $this->line('Next steps:');
-        $this->line("  1. Implement <info>{$name}Driver::loadStates()</info> — fetch records, yield State per record.");
+        $this->line("  1. Implement <info>{$name}Driver::loadItems()</info> — fetch records, yield Item per record.");
         $this->line("  2. Implement <info>{$name}PipelineResolver::resolve()</info> — map record → Pipeline class.");
         $this->line("  3. Add stages under <info>{$pipelineName}/Stages/</info> and list them in <info>{$pipelineName}::stages()</info>.");
         $this->line('  4. Register driver in <info>config/laravel-pipe.php</info>:');
@@ -78,7 +78,7 @@ class MakePipeCommand extends Command
         namespace {$rootNamespace}\\{$name};
 
         use WizcodePl\\LaravelPipe\\AbstractDriver;
-        use WizcodePl\\LaravelPipe\\State;
+        use WizcodePl\\LaravelPipe\\Item;
 
         class {$name}Driver extends AbstractDriver
         {
@@ -88,14 +88,14 @@ class MakePipeCommand extends Command
                 parent::__construct(\$resolver);
             }
 
-            protected function loadStates(): iterable
+            protected function loadItems(): iterable
             {
                 // TODO: fetch records from the source (HTTP API, file, queue, anything)
-                //       and yield a State per record. Remember to dedupe by record id.
+                //       and yield a Item per record. Remember to dedupe by record id.
                 //
                 // Example:
                 //   foreach (\$this->client->fetchAll() as \$record) {
-                //       yield new State(['rawData' => \$record]);
+                //       yield new Item(['rawData' => \$record]);
                 //   }
 
                 return [];
@@ -117,17 +117,17 @@ class MakePipeCommand extends Command
         use {$rootNamespace}\\{$name}\\{$pipelineName}\\{$pipelineName};
         use WizcodePl\\LaravelPipe\\Contracts\\Pipeline;
         use WizcodePl\\LaravelPipe\\Contracts\\PipelineResolver as PipelineResolverContract;
-        use WizcodePl\\LaravelPipe\\State;
+        use WizcodePl\\LaravelPipe\\Item;
 
         class {$name}PipelineResolver implements PipelineResolverContract
         {
-            public function resolve(State \$state): ?Pipeline
+            public function resolve(Item \$item): ?Pipeline
             {
-                // TODO: inspect \$state->get('rawData') and pick a pipeline.
+                // TODO: inspect \$item->get('rawData') and pick a pipeline.
                 //       Return null to skip the record (counted as 'unrouted').
                 //
                 // Example:
-                //   if (\$this->matchesSomeCondition(\$state)) {
+                //   if (\$this->matchesSomeCondition(\$item)) {
                 //       return new {$pipelineName}();
                 //   }
                 //   return null;
@@ -152,14 +152,14 @@ class MakePipeCommand extends Command
 
         use Illuminate\\Support\\Facades\\Log;
         use WizcodePl\\LaravelPipe\\AbstractPipeline;
-        use WizcodePl\\LaravelPipe\\State;
+        use WizcodePl\\LaravelPipe\\Item;
 
         class {$pipelineName} extends AbstractPipeline
         {
             protected function stages(): array
             {
-                // TODO: add stage classes from Stages/ — run sequentially on the State.
-                //       Each stage has `public static function run(State \$state): void`.
+                // TODO: add stage classes from Stages/ — run sequentially on the Item.
+                //       Each stage has `public static function run(Item \$item): void`.
                 return [
                     // Stages\\MapBaseData::class,
                     // Stages\\NormalizeAttributes::class,
@@ -167,7 +167,7 @@ class MakePipeCommand extends Command
                 ];
             }
 
-            protected function onStageError(string \$stage, \\Throwable \$e, State \$state): void
+            protected function onStageError(string \$stage, \\Throwable \$e, Item \$item): void
             {
                 Log::channel('sync_quality')->error('{$logTag} | stage failed', [
                     'stage' => \$stage,

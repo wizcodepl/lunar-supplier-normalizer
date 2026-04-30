@@ -6,7 +6,7 @@ namespace WizcodePl\LaravelPipe;
 
 use WizcodePl\LaravelPipe\Exceptions\StageFailureException;
 
-class State
+class Item
 {
     /** @param array<string, mixed> $data */
     public function __construct(private array $data = []) {}

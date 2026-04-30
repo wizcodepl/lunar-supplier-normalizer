@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
+use WizcodePl\LaravelPipe\Item;
 use WizcodePl\LaravelPipe\PipelineRun;
-use WizcodePl\LaravelPipe\State;
 use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
 use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
 use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append2Stage;
@@ -18,35 +18,35 @@ class AbstractPipelineTest extends TestCase
     public function test_runs_all_stages_in_declared_order(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, Append2Stage::class]);
-        $state = new State(['log' => []]);
+        $item = new Item(['log' => []]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
-        $this->assertSame(['stage1', 'stage2'], $state->get('log'));
+        $this->assertSame(['stage1', 'stage2'], $item->get('log'));
         $this->assertSame([], $pipeline->errors);
     }
 
     public function test_calls_on_stage_error_when_stage_throws_and_stops_chain(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, ThrowingStage::class, Append2Stage::class]);
-        $state = new State(['log' => []]);
+        $item = new Item(['log' => []]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
-        $this->assertSame(['stage1'], $state->get('log'));
+        $this->assertSame(['stage1'], $item->get('log'));
         $this->assertCount(1, $pipeline->errors);
         $this->assertSame(ThrowingStage::class, $pipeline->errors[0]['stage']);
         $this->assertSame('boom', $pipeline->errors[0]['message']);
     }
 
-    public function test_state_fail_short_circuits_chain_and_calls_on_stage_error(): void
+    public function test_item_fail_short_circuits_chain_and_calls_on_stage_error(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, FailingStage::class, Append2Stage::class]);
-        $state = new State(['log' => []]);
+        $item = new Item(['log' => []]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
-        $this->assertSame(['stage1'], $state->get('log'));
+        $this->assertSame(['stage1'], $item->get('log'));
         $this->assertCount(1, $pipeline->errors);
         $this->assertSame(FailingStage::class, $pipeline->errors[0]['stage']);
         $this->assertSame('failed via state', $pipeline->errors[0]['message']);
@@ -56,9 +56,9 @@ class AbstractPipelineTest extends TestCase
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, Append2Stage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
         $this->assertSame(1, $run->statsFor(Append1Stage::class)['entered']);
         $this->assertSame(1, $run->statsFor(Append1Stage::class)['succeeded']);
@@ -70,9 +70,9 @@ class AbstractPipelineTest extends TestCase
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, ThrowingStage::class, Append2Stage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
         $this->assertSame(1, $run->statsFor(Append1Stage::class)['succeeded']);
         $this->assertSame(1, $run->statsFor(ThrowingStage::class)['entered']);
@@ -81,13 +81,13 @@ class AbstractPipelineTest extends TestCase
         $this->assertSame(0, $run->statsFor(Append2Stage::class)['entered'], 'Stages after a failed stage must not be entered');
     }
 
-    public function test_state_fail_records_failed_stage_and_skips_rest(): void
+    public function test_item_fail_records_failed_stage_and_skips_rest(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, FailingStage::class, Append2Stage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
         $this->assertSame(1, $run->statsFor(FailingStage::class)['failed']);
         $this->assertSame(0, $run->statsFor(FailingStage::class)['succeeded']);
@@ -98,9 +98,9 @@ class AbstractPipelineTest extends TestCase
     {
         $pipeline = new RecordingPipeline([FailingStage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
         $failures = $run->getFailures();
         $this->assertCount(1, $failures);
@@ -113,9 +113,9 @@ class AbstractPipelineTest extends TestCase
     {
         $pipeline = new RecordingPipeline([ThrowingStage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
         $failures = $run->getFailures();
         $this->assertCount(1, $failures);
@@ -128,10 +128,10 @@ class AbstractPipelineTest extends TestCase
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
         $run = new PipelineRun;
-        $state = new State(['log' => [], '_run' => $run]);
+        $item = new Item(['log' => [], '_run' => $run]);
 
-        $pipeline->run($state);
-        $pipeline->run(new State(['log' => [], '_run' => $run]));
+        $pipeline->run($item);
+        $pipeline->run(new Item(['log' => [], '_run' => $run]));
 
         $this->assertGreaterThanOrEqual(0.0, $run->statsFor(Append1Stage::class)['duration']);
         $this->assertSame(2, $run->statsFor(Append1Stage::class)['succeeded']);
@@ -140,10 +140,10 @@ class AbstractPipelineTest extends TestCase
     public function test_works_without_pipeline_run_in_state(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $state = new State(['log' => []]);
+        $item = new Item(['log' => []]);
 
-        $pipeline->run($state);
+        $pipeline->run($item);
 
-        $this->assertSame(['stage1'], $state->get('log'));
+        $this->assertSame(['stage1'], $item->get('log'));
     }
 }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-04-30
+
+### Changed (BREAKING)
+- Renamed core class `State` → `Item` (file `src/State.php` → `src/Item.php`)
+- Renamed abstract method `AbstractDriver::loadStates()` → `loadItems()`
+- All public APIs that took `State $state` now take `Item $item`
+- Stage signature: `public static function run(Item $item): void`
+- `Item::fail()`, `Item::get()`, `Item::set()`, `Item::has()`, `Item::keys()` unchanged in shape
+
+### Migration
+1. Search-replace `WizcodePl\LaravelPipe\State` → `WizcodePl\LaravelPipe\Item`
+2. Rename method override `protected function loadStates()` → `loadItems()` in concrete drivers
+3. Type-hint replacements `State $state` → `Item $item` (variable name is convention, free to keep `$state`)
+4. Constructor calls `new State(...)` → `new Item(...)`
+
 ## [1.0.0] - 2026-04-30
 
 ### Changed (BREAKING)

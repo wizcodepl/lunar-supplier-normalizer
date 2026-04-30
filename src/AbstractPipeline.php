@@ -9,21 +9,21 @@ use WizcodePl\LaravelPipe\Exceptions\StageFailureException;
 
 abstract class AbstractPipeline implements Pipeline
 {
-    final public function run(State $state): void
+    final public function run(Item $item): void
     {
-        $run = $state->get('_run');
+        $run = $item->get('_run');
 
         foreach ($this->stages() as $stage) {
             $run?->entered($stage);
             $start = microtime(true);
 
             try {
-                $stage::run($state);
+                $stage::run($item);
             } catch (\Throwable $e) {
                 $run?->stageDuration($stage, microtime(true) - $start);
                 $run?->failed($stage);
-                $run?->recordFailure($this->buildFailureRecord($stage, $e, $state));
-                $this->onStageError($stage, $e, $state);
+                $run?->recordFailure($this->buildFailureRecord($stage, $e, $item));
+                $this->onStageError($stage, $e, $item);
 
                 return;
             }
@@ -36,7 +36,7 @@ abstract class AbstractPipeline implements Pipeline
     /** @return array<int, class-string> */
     abstract protected function stages(): array;
 
-    protected function onStageError(string $stage, \Throwable $e, State $state): void {}
+    protected function onStageError(string $stage, \Throwable $e, Item $item): void {}
 
     /**
      * Build the failure record stored in PipelineRun::recordFailure().
@@ -44,7 +44,7 @@ abstract class AbstractPipeline implements Pipeline
      *
      * @return array<string, mixed>
      */
-    protected function buildFailureRecord(string $stage, \Throwable $e, State $state): array
+    protected function buildFailureRecord(string $stage, \Throwable $e, Item $item): array
     {
         return [
             'stage' => $stage,

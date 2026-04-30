@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace WizcodePl\LaravelPipe\Contracts;
 
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 
 interface Pipeline
 {
-    public function run(State $state): void;
+    public function run(Item $item): void;
 }

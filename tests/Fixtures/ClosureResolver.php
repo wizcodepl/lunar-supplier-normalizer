@@ -7,7 +7,7 @@ namespace WizcodePl\LaravelPipe\Tests\Fixtures;
 use Closure;
 use WizcodePl\LaravelPipe\Contracts\Pipeline;
 use WizcodePl\LaravelPipe\Contracts\PipelineResolver;
-use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Item;
 
 /**
  * Adapter Closure → PipelineResolver, used in tests so a resolver behaviour
@@ -16,14 +16,14 @@ use WizcodePl\LaravelPipe\State;
 class ClosureResolver implements PipelineResolver
 {
     /**
-     * @param  Closure(State): ?Pipeline  $fn
+     * @param  Closure(Item): ?Pipeline  $fn
      */
     public function __construct(
         private readonly Closure $fn,
     ) {}
 
-    public function resolve(State $state): ?Pipeline
+    public function resolve(Item $item): ?Pipeline
     {
-        return ($this->fn)($state);
+        return ($this->fn)($item);
     }
 }

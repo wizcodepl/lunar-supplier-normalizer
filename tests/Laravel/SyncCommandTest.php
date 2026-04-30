@@ -6,8 +6,8 @@ namespace WizcodePl\LaravelPipe\Tests\Laravel;
 
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Orchestra\Testbench\TestCase;
+use WizcodePl\LaravelPipe\Item;
 use WizcodePl\LaravelPipe\Laravel\PipeServiceProvider;
-use WizcodePl\LaravelPipe\State;
 use WizcodePl\LaravelPipe\Tests\Fixtures\IterableDriver;
 use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
 use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
@@ -48,12 +48,12 @@ class SyncCommandTest extends TestCase
     public function test_runs_registered_driver_and_prints_stats(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);
-        $states = [
-            new State(['id' => 1, 'log' => []]),
-            new State(['id' => 2, 'log' => []]),
+        $items = [
+            new Item(['id' => 1, 'log' => []]),
+            new Item(['id' => 2, 'log' => []]),
         ];
 
-        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $states));
+        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $items));
         config()->set('laravel-pipe.drivers.test', IterableDriver::class);
 
         $this->artisan('pipe:sync', ['driver' => 'test'])
@@ -68,7 +68,7 @@ class SyncCommandTest extends TestCase
 
         $generator = (function () {
             for ($i = 1; $i <= 100; $i++) {
-                yield new State(['id' => $i, 'log' => []]);
+                yield new Item(['id' => $i, 'log' => []]);
             }
         })();
 
@@ -93,12 +93,12 @@ class SyncCommandTest extends TestCase
     public function test_xlsx_report_channel_writes_stats_and_details_sheets(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class, FailingStage::class]);
-        $states = [
-            new State(['id' => 1, 'log' => []]),
-            new State(['id' => 2, 'log' => []]),
+        $items = [
+            new Item(['id' => 1, 'log' => []]),
+            new Item(['id' => 2, 'log' => []]),
         ];
 
-        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $states));
+        $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $items));
         config()->set('laravel-pipe.drivers.test', IterableDriver::class);
 
         $directory = sys_get_temp_dir().'/lsn-report-'.uniqid();

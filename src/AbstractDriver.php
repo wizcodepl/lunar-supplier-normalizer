@@ -17,12 +17,12 @@ abstract class AbstractDriver
         $run = new PipelineRun;
         $processed = 0;
 
-        foreach ($this->loadStates() as $state) {
-            $state->set('_run', $run);
+        foreach ($this->loadItems() as $item) {
+            $item->set('_run', $run);
 
-            $pipeline = $this->resolver->resolve($state);
+            $pipeline = $this->resolver->resolve($item);
             if ($pipeline !== null) {
-                $pipeline->run($state);
+                $pipeline->run($item);
             } else {
                 $run->unrouted();
             }
@@ -40,6 +40,6 @@ abstract class AbstractDriver
         return $run;
     }
 
-    /** @return iterable<int, State> */
-    abstract protected function loadStates(): iterable;
+    /** @return iterable<int, Item> */
+    abstract protected function loadItems(): iterable;
 }

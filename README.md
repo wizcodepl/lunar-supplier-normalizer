@@ -42,7 +42,7 @@ This package is for that problem.
 
 ```
                 ┌─ Driver ──────────── pulls supplier data
-                │  loadStates()        (HTTP, file, queue — generator with lazy fetch)
+                │  loadItems()        (HTTP, file, queue — generator with lazy fetch)
                 │
                 ▼
          PipelineResolver ──────────── picks a pipeline per record
@@ -54,8 +54,8 @@ This package is for that problem.
                 │
                 ▼
              Stages ───────────────── per-stage transformation
-                │  static run(State)   (each reads from State, writes to State)
-                │  - $state->fail($msg, $context) when a stage can't do its job
+                │  static run(Item)   (each reads from Item, writes to Item)
+                │  - $item->fail($msg, $context) when a stage can't do its job
                 │  - throw / fail → caught, logged, remaining stages for THIS
                 │    record skip; the next record starts clean
                 │
@@ -67,9 +67,9 @@ This package is for that problem.
 
 **Core principles:**
 
-- The driver is lazy — `loadStates()` is a generator, `--limit=10` stops
+- The driver is lazy — `loadItems()` is a generator, `--limit=10` stops
   fetching after 10 records.
-- One State per record — each record gets its own mutable bag, stages can't
+- One Item per record — each record gets its own mutable bag, stages can't
   step on each other.
 - Stage fails? The remaining stages for THAT record are skipped, the next
   record starts clean.
@@ -102,7 +102,7 @@ This creates:
 
 ```
 app/Pipes/Acme/
-├── AcmeDriver.php                ← loadStates() with TODO
+├── AcmeDriver.php                ← loadItems() with TODO
 ├── AcmePipelineResolver.php      ← resolve() with TODO
 └── ApparelPipeline/
     └── ApparelPipeline.php       ← stages() with TODO
@@ -151,11 +151,11 @@ thanks to `StageFailureException::context`.
 ```php
 class MapBaseData
 {
-    public static function run(State $state): void
+    public static function run(Item $item): void
     {
-        $raw = $state->get('rawData');
+        $raw = $item->get('rawData');
 
-        $state->set('baseData', [
+        $item->set('baseData', [
             'sku' => $raw['Sku'],
             'price' => $raw['Price'],
             'brand' => $raw['Brand'],
@@ -182,17 +182,17 @@ PersistDescription.php   → write description to DB
 SyncImages.php           → download + attach media
 ```
 
-## State — the mutable bag
+## Item — the mutable bag
 
-Every record gets its own `State`. Stages read and write through it:
+Every record gets its own `Item`. Stages read and write through it:
 
 ```php
-$state = new State(['rawData' => $apiRecord]);
+$item = new Item(['rawData' => $apiRecord]);
 
-$state->get('rawData');                  // read (with optional default)
-$state->set('baseData', [...]);          // write
-$state->has('product');                  // boolean (true even when value is null)
-$state->fail('Missing brand', [          // throws StageFailureException with context
+$item->get('rawData');                  // read (with optional default)
+$item->set('baseData', [...]);          // write
+$item->has('product');                  // boolean (true even when value is null)
+$item->fail('Missing brand', [          // throws StageFailureException with context
     'sku' => $sku,
 ]);
 ```
@@ -202,28 +202,28 @@ that from inside stages — the package owns it.
 
 ## Failing a stage
 
-`State::fail($message, $context = [])` throws a `StageFailureException`. The
+`Item::fail($message, $context = [])` throws a `StageFailureException`. The
 abstract pipeline catches it, increments the stage's `failed` counter, calls
-`onStageError($stage, $exception, $state)`, and stops the chain for that
+`onStageError($stage, $exception, $item)`, and stops the chain for that
 record.
 
 ```php
 class ResolveColor
 {
-    public static function run(State $state): void
+    public static function run(Item $item): void
     {
-        $attrs = $state->get('attributes', []);
+        $attrs = $item->get('attributes', []);
         $manufacturer = (string) ($attrs['manufacturer_color'] ?? '');
         $color = self::match($manufacturer);
 
         if ($color === null) {
-            $state->fail('Could not resolve color', [
+            $item->fail('Could not resolve color', [
                 'manufacturer_color' => $manufacturer,
             ]);
         }
 
         $attrs['color'] = $color->label();
-        $state->set('attributes', $attrs);
+        $item->set('attributes', $attrs);
     }
 }
 ```
@@ -233,11 +233,11 @@ Override `onStageError` in your concrete pipeline to wire it to your logger:
 ```php
 class ApparelPipeline extends AbstractPipeline
 {
-    protected function onStageError(string $stage, \Throwable $e, State $state): void
+    protected function onStageError(string $stage, \Throwable $e, Item $item): void
     {
         Log::channel('sync_quality')->error('acme | stage failed', [
             'stage' => $stage,
-            'sku' => ($state->get('baseData') ?? [])['sku'] ?? null,
+            'sku' => ($item->get('baseData') ?? [])['sku'] ?? null,
             'message' => $e->getMessage(),
             ...($e instanceof StageFailureException ? $e->context : []),
         ]);
@@ -269,7 +269,7 @@ with locale-specific fallbacks works well.
 ## Validating required data
 
 A `ValidateRequired` stage typically reads `state.productType`, checks which
-attributes that ProductType requires, and calls `$state->fail(...)` with the
+attributes that ProductType requires, and calls `$item->fail(...)` with the
 missing field list when anything is absent. The pipeline aborts for that
 record; the driver moves to the next one.
 
@@ -288,9 +288,9 @@ table after each sync tells you which one — no guessing.
 
 `AbstractPipeline::run()` iterates `stages()` in order, wraps each in a
 `try/catch (\Throwable)`, and on failure calls `onStageError($stage, $e,
-$state)` and stops the chain for that record. `AbstractDriver::run(?int
-$limit)` iterates `loadStates()` (a generator — `--limit=10` actually stops
-the HTTP fetch after 10 records), routes each State through the resolver,
+$item)` and stops the chain for that record. `AbstractDriver::run(?int
+$limit)` iterates `loadItems()` (a generator — `--limit=10` actually stops
+the HTTP fetch after 10 records), routes each Item through the resolver,
 runs the chosen pipeline, and returns a `PipelineRun` with stats.
 
 ## Commands
@@ -369,11 +369,11 @@ To enrich the per-record failure payload (e.g. attach the SKU from
 concrete pipeline:
 
 ```php
-protected function buildFailureRecord(string $stage, \Throwable $e, State $state): array
+protected function buildFailureRecord(string $stage, \Throwable $e, Item $item): array
 {
     return [
-        ...parent::buildFailureRecord($stage, $e, $state),
-        'sku' => ($state->get('baseData') ?? [])['sku'] ?? null,
+        ...parent::buildFailureRecord($stage, $e, $item),
+        'sku' => ($item->get('baseData') ?? [])['sku'] ?? null,
     ];
 }
 ```
@@ -420,7 +420,7 @@ Skip from CI when network/credentials are unavailable:
 - Lunar 1.3+ (only if you persist products into Lunar — the package itself
   is Lunar-agnostic; persistence happens inside your own stages)
 
-The core (`State`, `AbstractPipeline`, `AbstractDriver`, `PipelineRun`,
+The core (`Item`, `AbstractPipeline`, `AbstractDriver`, `PipelineRun`,
 `StageFailureException`) is plain PHP 8.2. Laravel is needed only for the
 optional artisan + service-provider layer.
 
