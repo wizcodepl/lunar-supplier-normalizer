@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class MakePipeCommand extends Command
 {
     protected $signature = 'make:pipe
-                            {name : Pipe (supplier) name in StudlyCase (e.g. Acme, EcoBike)}
+                            {name : Pipe name in StudlyCase (e.g. Acme, EcoBike)}
                             {--pipeline=Main : Default pipeline name (StudlyCase)}
                             {--force : Overwrite existing files}';
 
@@ -31,12 +31,15 @@ class MakePipeCommand extends Command
         $pipelineName = Str::studly($rawPipeline).'Pipeline';
         $force = (bool) $this->option('force');
 
-        $base = app_path("Pipes/{$name}");
+        $relPath = trim((string) config('laravel-pipe.make.path', 'Pipes'), '/');
+        $rootNamespace = trim((string) config('laravel-pipe.make.namespace', 'App\\Pipes'), '\\');
+
+        $base = app_path("{$relPath}/{$name}");
 
         $targets = [
-            "{$base}/{$name}Driver.php" => $this->driverStub($name),
-            "{$base}/{$name}PipelineResolver.php" => $this->resolverStub($name, $pipelineName),
-            "{$base}/{$pipelineName}/{$pipelineName}.php" => $this->pipelineStub($name, $pipelineName),
+            "{$base}/{$name}Driver.php" => $this->driverStub($rootNamespace, $name),
+            "{$base}/{$name}PipelineResolver.php" => $this->resolverStub($rootNamespace, $name, $pipelineName),
+            "{$base}/{$pipelineName}/{$pipelineName}.php" => $this->pipelineStub($rootNamespace, $name, $pipelineName),
         ];
 
         foreach ($targets as $path => $contents) {
@@ -58,21 +61,21 @@ class MakePipeCommand extends Command
         $this->line("  3. Add stages under <info>{$pipelineName}/Stages/</info> and list them in <info>{$pipelineName}::stages()</info>.");
         $this->line('  4. Register driver in <info>config/laravel-pipe.php</info>:');
         $this->line("       'drivers' => [");
-        $this->line("           '".Str::kebab($name)."' => App\\Pipes\\{$name}\\{$name}Driver::class,");
+        $this->line("           '".Str::kebab($name)."' => {$rootNamespace}\\{$name}\\{$name}Driver::class,");
         $this->line('       ],');
         $this->line('  5. Run: <info>php artisan pipe:sync '.Str::kebab($name).'</info>');
 
         return self::SUCCESS;
     }
 
-    private function driverStub(string $name): string
+    private function driverStub(string $rootNamespace, string $name): string
     {
         return <<<PHP
         <?php
 
         declare(strict_types=1);
 
-        namespace App\\Pipes\\{$name};
+        namespace {$rootNamespace}\\{$name};
 
         use WizcodePl\\LaravelPipe\\AbstractDriver;
         use WizcodePl\\LaravelPipe\\State;
@@ -102,16 +105,16 @@ class MakePipeCommand extends Command
         PHP;
     }
 
-    private function resolverStub(string $name, string $pipelineName): string
+    private function resolverStub(string $rootNamespace, string $name, string $pipelineName): string
     {
         return <<<PHP
         <?php
 
         declare(strict_types=1);
 
-        namespace App\\Pipes\\{$name};
+        namespace {$rootNamespace}\\{$name};
 
-        use App\\Pipes\\{$name}\\{$pipelineName}\\{$pipelineName};
+        use {$rootNamespace}\\{$name}\\{$pipelineName}\\{$pipelineName};
         use WizcodePl\\LaravelPipe\\Contracts\\Pipeline;
         use WizcodePl\\LaravelPipe\\Contracts\\PipelineResolver as PipelineResolverContract;
         use WizcodePl\\LaravelPipe\\State;
@@ -136,7 +139,7 @@ class MakePipeCommand extends Command
         PHP;
     }
 
-    private function pipelineStub(string $name, string $pipelineName): string
+    private function pipelineStub(string $rootNamespace, string $name, string $pipelineName): string
     {
         $logTag = strtolower($name);
 
@@ -145,7 +148,7 @@ class MakePipeCommand extends Command
 
         declare(strict_types=1);
 
-        namespace App\\Pipes\\{$name}\\{$pipelineName};
+        namespace {$rootNamespace}\\{$name}\\{$pipelineName};
 
         use Illuminate\\Support\\Facades\\Log;
         use WizcodePl\\LaravelPipe\\AbstractPipeline;

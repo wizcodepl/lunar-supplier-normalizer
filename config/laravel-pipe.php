@@ -53,4 +53,21 @@ return [
             'directory' => storage_path('app/sync-reports'),
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | make:pipe scaffolding
+    |--------------------------------------------------------------------------
+    |
+    | Where `php artisan make:pipe {Name}` writes the generated Driver /
+    | Resolver / Pipeline files. `path` is relative to app_path() and
+    | `namespace` is the matching root namespace. The package does not assume
+    | a directory layout — set whatever your project uses (e.g. 'Pipes',
+    | 'SupplierPipelines', 'Etl', 'Imports').
+    */
+
+    'make' => [
+        'path' => 'Pipes',
+        'namespace' => 'App\\Pipes',
+    ],
 ];
