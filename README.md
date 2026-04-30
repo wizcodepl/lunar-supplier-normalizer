@@ -13,13 +13,13 @@ hash signed with a timestamp to mint a token that expires every hour.
 **Every supplier has "color"** — but A returns it structurally
 (`features.color = "Black"`), B has it inside the product name
 (`"Acme Slim Tee L Black"`), C buries it inside HTML
-(`<tr><td>Kolor</td><td>Czarny połysk</td></tr>`), and D doesn't return color
+(`<tr><td>color</td><td>Onyx Mist</td></tr>`), and D doesn't return color
 at all (you have to parse it from the model name).
 
 **The data is inconsistent.** The same matte-black t-shirt will be:
 - supplier A: `"Black"`
-- supplier B: `"Czarny"`
-- supplier C: `"BLACK"`
+- supplier B: `"BLACK"`
+- supplier C: `"Jet"` (single-word marketing color)
 - supplier D: `"Onyx Black"` (manufacturer marketing color you want to
   collapse into your canonical `"Black"`)
 
@@ -251,8 +251,8 @@ the unparseable raw string, the missing field list, etc.) into the log record.
 The classic problem: two suppliers ship different strings for the same color.
 
 ```
-Supplier A:  features.color.pl    = "Black"
-Supplier B:  features.kolor       = "Czarny"
+Supplier A:  features.color       = "Black"
+Supplier B:  features.color       = "BLACK"
 Supplier C:  manufacturer_color   = "Onyx Black"     (from spec table)
 Supplier D:  product.name         = "Crew Tee Black" (only inside the name)
 ```
