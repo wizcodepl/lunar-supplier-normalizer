@@ -63,7 +63,7 @@ class MakePipeCommand extends Command
         $this->line("       'drivers' => [");
         $this->line("           '".Str::kebab($name)."' => {$rootNamespace}\\{$name}\\{$name}Driver::class,");
         $this->line('       ],');
-        $this->line('  5. Run: <info>php artisan pipe:sync '.Str::kebab($name).'</info>');
+        $this->line('  5. Run: <info>php artisan pipe:run '.Str::kebab($name).'</info>');
 
         return self::SUCCESS;
     }

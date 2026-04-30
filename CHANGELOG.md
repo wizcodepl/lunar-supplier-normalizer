@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-04-30
+
+### Changed (breaking)
+- Renamed `Laravel\SyncCommand` → `Laravel\RunCommand`. Artisan signature
+  `pipe:sync {driver}` → `pipe:run {driver}`. Update CI / cron / docs accordingly.
+
+### Removed
+- `Contracts\ReportChannel` interface, `Reports\XlsxReportChannel`, and the
+  `--report` flag on the run command. The console summary (per-stage table +
+  Processed/Unrouted/Duration) plus `PipelineRun::getFailures()` cover the
+  primary reporting needs; consumers that want richer outputs can build
+  them on top of the run object.
+- `openspout/openspout` runtime dependency.
+- `reports` config block in `config/laravel-pipe.php`.
+
 ## [0.1.0] - 2026-04-30
 
 Initial public release.

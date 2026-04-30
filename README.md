@@ -5,8 +5,7 @@
 [![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue.svg)](https://php.net)
 
 > Stage-based pipeline framework for batch ETL of record streams in Laravel —
-> drivers, resolvers, per-stage stats and pluggable report channels (XLSX,
-> Slack, Mail).
+> drivers, resolvers, per-stage stats.
 
 ## If you have multiple product suppliers...
 
@@ -125,7 +124,7 @@ Fill in the three TODOs, drop your stage classes into
 Run:
 
 ```bash
-php artisan pipe:sync acme --limit=10
+php artisan pipe:run acme --limit=10
 ```
 
 Output:
@@ -306,71 +305,20 @@ php artisan make:pipe {Name} [--pipeline=Main] [--force]
 Generator: scaffolds three files in `app/Pipes/{Name}/`.
 
 ```bash
-php artisan pipe:sync {driver} [--limit=N]
+php artisan pipe:run {driver} [--limit=N]
 ```
 
 Run a sync. `{driver}` is the key from `config/laravel-pipe.php`.
 Output: per-stage stats table + Processed/Unrouted/Duration headline.
 
-## Post-sync reporting (XLSX, Slack, Mail, …)
+## Failure records
 
-After a sync you usually want to ship a summary somewhere — an Excel report
-to ops, a Slack ping to the team, an email to a vendor. The package treats
-those as pluggable channels.
+Every stage failure is captured on `PipelineRun` (stage, message, context
+from `Item::fail()`). Read them with `$run->getFailures()` and wire them
+into whatever you already use — logs, alerts, audit tables.
 
-Out of the box you get an `xlsx` channel that writes a two-sheet workbook
-(`Stats` + `Details`) into `storage/app/sync-reports/`:
-
-```bash
-php artisan pipe:sync acme --report=xlsx
-```
-
-`Stats` mirrors the console table (one row per stage) plus run totals.
-`Details` lists every failure: stage, sku, message, plus dynamic columns
-pulled from `StageFailureException::context` (so each fail-mode keeps its
-own diagnostic fields without polluting unrelated ones).
-
-Add your own channel by implementing the contract and registering it:
-
-```php
-namespace App\Reports;
-
-use WizcodePl\LaravelPipe\Contracts\ReportChannel;
-use WizcodePl\LaravelPipe\PipelineRun;
-
-class SlackReportChannel implements ReportChannel
-{
-    public function __construct(private SlackClient $slack) {}
-
-    public function send(PipelineRun $run, string $driverName): void
-    {
-        $totals = ['processed' => $run->getProcessed(), 'failures' => count($run->getFailures())];
-        $this->slack->postMessage("[{$driverName}] sync finished — ".json_encode($totals));
-    }
-}
-```
-
-```php
-// config/laravel-pipe.php
-'reports' => [
-    'channels' => [
-        'xlsx'  => XlsxReportChannel::class,
-        'slack' => App\Reports\SlackReportChannel::class,
-    ],
-],
-```
-
-```bash
-php artisan pipe:sync acme --report=xlsx,slack
-```
-
-Channels are resolved through the Laravel container, so type-hinted
-constructor dependencies (HTTP clients, mail driver, S3 disk, etc.) are
-auto-wired.
-
-To enrich the per-record failure payload (e.g. attach the SKU from
-`item.baseData`), override `AbstractPipeline::buildFailureRecord()` in your
-concrete pipeline:
+To enrich each record (e.g. attach the SKU from `item.baseData`), override
+`AbstractPipeline::buildFailureRecord()` in your concrete pipeline:
 
 ```php
 protected function buildFailureRecord(string $stage, \Throwable $e, Item $item): array
@@ -419,7 +367,7 @@ Skip from CI when network/credentials are unavailable:
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11 / 12 (only required for `SyncCommand`, `MakePipeCommand` and
+- Laravel 11 / 12 (only required for `RunCommand`, `MakePipeCommand` and
   `PipeServiceProvider` — the artisan layer)
 
 The core (`Item`, `AbstractPipeline`, `AbstractDriver`, `PipelineRun`,

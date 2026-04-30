@@ -1,6 +1,6 @@
 {
     "name": "wizcodepl/laravel-pipe",
-    "description": "Stage-based pipeline framework for batch ETL of record streams in Laravel — drivers, resolvers, per-stage stats and pluggable report channels (XLSX, Slack, Mail).",
+    "description": "Stage-based pipeline framework for batch ETL of record streams in Laravel — drivers, resolvers, per-stage stats.",
     "type": "library",
     "license": "MIT",
     "keywords": ["laravel", "pipeline", "etl", "stage", "driver", "import", "sync", "feed", "normalization"],
@@ -18,8 +18,7 @@
     "require": {
         "php": "^8.2",
         "illuminate/console": "^11.0|^12.0",
-        "illuminate/support": "^11.0|^12.0",
-        "openspout/openspout": "^4.0"
+        "illuminate/support": "^11.0|^12.0"
     },
     "require-dev": {
         "laravel/pint": "^1.18",
