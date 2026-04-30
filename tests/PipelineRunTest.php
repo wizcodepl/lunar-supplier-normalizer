@@ -46,6 +46,20 @@ class PipelineRunTest extends TestCase
         $this->assertSame(2, $stats['failed']);
     }
 
+    public function test_failures_collection_starts_empty_and_records_payloads_in_order(): void
+    {
+        $run = new PipelineRun;
+        $this->assertSame([], $run->getFailures());
+
+        $run->recordFailure(['stage' => 'A', 'sku' => 'one']);
+        $run->recordFailure(['stage' => 'B', 'sku' => 'two', 'context' => ['k' => 'v']]);
+
+        $this->assertSame([
+            ['stage' => 'A', 'sku' => 'one'],
+            ['stage' => 'B', 'sku' => 'two', 'context' => ['k' => 'v']],
+        ], $run->getFailures());
+    }
+
     public function test_stage_duration_accumulates(): void
     {
         $run = new PipelineRun;

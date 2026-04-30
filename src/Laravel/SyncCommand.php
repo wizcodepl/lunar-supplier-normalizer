@@ -6,12 +6,15 @@ namespace WizcodePl\LunarSupplierNormalizer\Laravel;
 
 use Illuminate\Console\Command;
 use WizcodePl\LunarSupplierNormalizer\AbstractDriver;
+use WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel;
+use WizcodePl\LunarSupplierNormalizer\PipelineRun;
 
 class SyncCommand extends Command
 {
     protected $signature = 'normalizer:sync
                             {driver : Driver name from config(lunar-supplier-normalizer.drivers)}
-                            {--limit= : Max records to process}';
+                            {--limit= : Max records to process}
+                            {--report= : Comma-separated channel names from config(lunar-supplier-normalizer.reports.channels), e.g. --report=xlsx,slack}';
 
     protected $description = 'Run a registered supplier driver and print per-stage stats';
 
@@ -61,6 +64,13 @@ class SyncCommand extends Command
             return self::FAILURE;
         }
 
+        $this->printSummary($run);
+
+        return $this->dispatchReports($run, $name);
+    }
+
+    private function printSummary(PipelineRun $run): void
+    {
         $this->newLine();
         $this->info(sprintf(
             'Processed: %d  •  Unrouted: %d  •  Duration: %.2fs',
@@ -84,7 +94,64 @@ class SyncCommand extends Command
         if ($rows !== []) {
             $this->table(['Stage', 'Entered', 'Succeeded', 'Failed', 'Duration'], $rows);
         }
+    }
 
-        return self::SUCCESS;
+    private function dispatchReports(PipelineRun $run, string $driverName): int
+    {
+        $option = $this->option('report');
+        if (! is_string($option) || $option === '') {
+            return self::SUCCESS;
+        }
+
+        $registered = (array) config('lunar-supplier-normalizer.reports.channels', []);
+        $names = array_filter(array_map('trim', explode(',', $option)));
+
+        $exitCode = self::SUCCESS;
+
+        foreach ($names as $channelName) {
+            if (! isset($registered[$channelName])) {
+                $this->warn(sprintf(
+                    'Report channel [%s] is not registered. Available: %s',
+                    $channelName,
+                    $registered === [] ? '<none>' : implode(', ', array_keys($registered)),
+                ));
+                $exitCode = self::FAILURE;
+
+                continue;
+            }
+
+            $channelClass = $registered[$channelName];
+
+            try {
+                $channel = $this->laravel->make($channelClass);
+            } catch (\Throwable $e) {
+                $this->error("Could not resolve report channel [{$channelName}] ({$channelClass}): {$e->getMessage()}");
+                $exitCode = self::FAILURE;
+
+                continue;
+            }
+
+            if (! $channel instanceof ReportChannel) {
+                $this->error(sprintf(
+                    'Report channel [%s] (%s) must implement %s.',
+                    $channelName,
+                    $channelClass,
+                    ReportChannel::class,
+                ));
+                $exitCode = self::FAILURE;
+
+                continue;
+            }
+
+            try {
+                $channel->send($run, $driverName);
+                $this->info("Report sent via [{$channelName}].");
+            } catch (\Throwable $e) {
+                $this->error("Report channel [{$channelName}] failed: {$e->getMessage()}");
+                $exitCode = self::FAILURE;
+            }
+        }
+
+        return $exitCode;
     }
 }

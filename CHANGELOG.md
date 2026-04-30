@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-04-30
+
+### Added
+- `Contracts\ReportChannel` — interface (`send(PipelineRun $run, string $driverName): void`)
+  for pluggable post-sync reporting channels (XLSX file, Slack webhook, mail, etc.)
+- `Reports\XlsxReportChannel` — built-in channel, writes a two-sheet Excel
+  report (`Stats` + `Details`) to a configurable directory
+- `PipelineRun::recordFailure(array $payload)` + `getFailures(): array<int, array>`
+  — collects per-record failure payloads during a run
+- `AbstractPipeline::buildFailureRecord(string $stage, \Throwable $e, State $state): array`
+  — overridable hook to enrich failure records (e.g. inject SKU from baseData)
+- `SyncCommand --report=name1,name2` — dispatches the run through registered
+  report channels listed in `config('lunar-supplier-normalizer.reports.channels')`
+- New config section `reports.channels` (mapping `<name> => <ReportChannel FQCN>`)
+  and `reports.xlsx.directory` (output directory for the built-in channel)
+
+### Dependencies
+- Added `openspout/openspout: ^4.0` for the XLSX writer
+
 ## [0.1.0] - 2026-04-30
 
 ### Added

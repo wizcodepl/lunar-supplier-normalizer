@@ -306,6 +306,76 @@ php artisan normalizer:sync {driver} [--limit=N]
 Run a sync. `{driver}` is the key from `config/lunar-supplier-normalizer.php`.
 Output: per-stage stats table + Processed/Unrouted/Duration headline.
 
+## Post-sync reporting (XLSX, Slack, Mail, …)
+
+After a sync you usually want to ship a summary somewhere — an Excel report
+to ops, a Slack ping to the team, an email to a vendor. The package treats
+those as pluggable channels.
+
+Out of the box you get an `xlsx` channel that writes a two-sheet workbook
+(`Stats` + `Details`) into `storage/app/sync-reports/`:
+
+```bash
+php artisan normalizer:sync acme --report=xlsx
+```
+
+`Stats` mirrors the console table (one row per stage) plus run totals.
+`Details` lists every failure: stage, sku, message, plus dynamic columns
+pulled from `StageFailureException::context` (so each fail-mode keeps its
+own diagnostic fields without polluting unrelated ones).
+
+Add your own channel by implementing the contract and registering it:
+
+```php
+namespace App\Reports;
+
+use WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel;
+use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+
+class SlackReportChannel implements ReportChannel
+{
+    public function __construct(private SlackClient $slack) {}
+
+    public function send(PipelineRun $run, string $driverName): void
+    {
+        $totals = ['processed' => $run->getProcessed(), 'failures' => count($run->getFailures())];
+        $this->slack->postMessage("[{$driverName}] sync finished — ".json_encode($totals));
+    }
+}
+```
+
+```php
+// config/lunar-supplier-normalizer.php
+'reports' => [
+    'channels' => [
+        'xlsx'  => XlsxReportChannel::class,
+        'slack' => App\Reports\SlackReportChannel::class,
+    ],
+],
+```
+
+```bash
+php artisan normalizer:sync acme --report=xlsx,slack
+```
+
+Channels are resolved through the Laravel container, so type-hinted
+constructor dependencies (HTTP clients, mail driver, S3 disk, etc.) are
+auto-wired.
+
+To enrich the per-record failure payload (e.g. attach the SKU from
+`state.baseData`), override `AbstractPipeline::buildFailureRecord()` in your
+concrete pipeline:
+
+```php
+protected function buildFailureRecord(string $stage, \Throwable $e, State $state): array
+{
+    return [
+        ...parent::buildFailureRecord($stage, $e, $state),
+        'sku' => ($state->get('baseData') ?? [])['sku'] ?? null,
+    ];
+}
+```
+
 ## End-to-end test
 
 Mock your API client or hit the live one — the package doesn't get in the way.

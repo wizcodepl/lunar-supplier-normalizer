@@ -94,6 +94,36 @@ class AbstractPipelineTest extends TestCase
         $this->assertSame(0, $run->statsFor(Append2Stage::class)['entered']);
     }
 
+    public function test_records_failure_payload_with_state_context(): void
+    {
+        $pipeline = new RecordingPipeline([FailingStage::class]);
+        $run = new PipelineRun;
+        $state = new State(['log' => [], '_run' => $run]);
+
+        $pipeline->run($state);
+
+        $failures = $run->getFailures();
+        $this->assertCount(1, $failures);
+        $this->assertSame(FailingStage::class, $failures[0]['stage']);
+        $this->assertSame('failed via state', $failures[0]['message']);
+        $this->assertSame([], $failures[0]['context']);
+    }
+
+    public function test_throwing_stage_failure_record_has_empty_context(): void
+    {
+        $pipeline = new RecordingPipeline([ThrowingStage::class]);
+        $run = new PipelineRun;
+        $state = new State(['log' => [], '_run' => $run]);
+
+        $pipeline->run($state);
+
+        $failures = $run->getFailures();
+        $this->assertCount(1, $failures);
+        $this->assertSame(ThrowingStage::class, $failures[0]['stage']);
+        $this->assertSame('boom', $failures[0]['message']);
+        $this->assertSame([], $failures[0]['context']);
+    }
+
     public function test_records_per_stage_duration(): void
     {
         $pipeline = new RecordingPipeline([Append1Stage::class]);

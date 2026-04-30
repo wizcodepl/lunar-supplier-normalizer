@@ -9,6 +9,9 @@ final class PipelineRun
     /** @var array<string, array{entered: int, succeeded: int, failed: int, duration: float}> */
     private array $stages = [];
 
+    /** @var array<int, array<string, mixed>> */
+    private array $failures = [];
+
     private \DateTimeImmutable $startedAt;
 
     private ?\DateTimeImmutable $finishedAt = null;
@@ -43,6 +46,18 @@ final class PipelineRun
     {
         $this->ensureBucket($stage);
         $this->stages[$stage]['failed']++;
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function recordFailure(array $payload): void
+    {
+        $this->failures[] = $payload;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function getFailures(): array
+    {
+        return $this->failures;
     }
 
     public function stageDuration(string $stage, float $seconds): void
