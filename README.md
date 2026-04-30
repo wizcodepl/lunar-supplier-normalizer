@@ -1,230 +1,356 @@
-# lunar-product-normalizer
+# lunar-supplier-normalizer
 
-Pipeline contracts and driver framework for normalizing supplier product feeds into Lunar.
+> Pipeline framework for normalizing multi-supplier product feeds into Lunar.
 
-The package ships only the framework — a `Pipeline` contract, base classes for concrete
-drivers and pipelines, run statistics, and a Laravel artisan command. Concrete drivers,
-pipelines, stages, and supplier clients live in the consuming application.
+## If you have multiple product suppliers...
 
-Pure PHP 8.2+ at the core; Laravel 11/12 only for the optional artisan command + service
-provider.
+Each one ships their catalog in a different shape. Supplier A serves a JSON
+REST API with translations under `name.pl`. Supplier B emits an XML feed with
+parameters embedded as `<table><tr><td>` HTML inside the description. Supplier
+C hands you a CSV with questionable encoding. Supplier D needs OAuth + an MD5
+hash signed with a timestamp to mint a token that expires every hour.
 
-## Install
+**Every supplier has "color"** — but A returns it structurally
+(`features.color = "Black"`), B has it inside the product name
+(`"Acme Slim Tee L Black"`), C buries it inside HTML
+(`<tr><td>Kolor</td><td>Czarny połysk</td></tr>`), and D doesn't return color
+at all (you have to parse it from the model name).
+
+**The data is inconsistent.** The same matte-black t-shirt will be:
+- supplier A: `"Black"`
+- supplier B: `"Czarny"`
+- supplier C: `"BLACK"`
+- supplier D: `"Onyx Black"` (manufacturer marketing color you want to
+  collapse into your canonical `"Black"`)
+
+**Some data is just missing.** One supplier exposes `material` in the spec
+table. Another only ships a model name (`"Merino Crew Neck"` → you infer wool).
+A third returns nothing — you have to validate that the product fails the
+ProductType requirements and skip it.
+
+**The APIs are fragile** — random 5xx responses, image-hosting timeouts, and
+new product categories you don't know about yet. Your sync either silently
+drops records or blows up mid-run leaving half-written state in the database.
+
+---
+
+This package is for that problem.
+
+## What you get
+
+```
+                ┌─ Driver ──────────── pulls supplier data
+                │  loadStates()        (HTTP, file, queue — generator with lazy fetch)
+                │
+                ▼
+         PipelineResolver ──────────── picks a pipeline per record
+                │  resolve()           (returning null = skip + unrouted counter)
+                │
+                ▼
+            Pipeline ─────────────── runs stages in declared order
+                │  stages()            (list of class names)
+                │
+                ▼
+             Stages ───────────────── per-stage transformation
+                │  static run(State)   (each reads from State, writes to State)
+                │  - $state->fail($msg, $context) when a stage can't do its job
+                │  - throw / fail → caught, logged, remaining stages for THIS
+                │    record skip; the next record starts clean
+                │
+                ▼
+          PipelineRun ────────────── per-stage stats
+                                       entered / succeeded / failed / duration
+                                       + processed / unrouted total
+```
+
+**Core principles:**
+
+- The driver is lazy — `loadStates()` is a generator, `--limit=10` stops
+  fetching after 10 records.
+- One State per record — each record gets its own mutable bag, stages can't
+  step on each other.
+- Stage fails? The remaining stages for THAT record are skipped, the next
+  record starts clean.
+- PipelineRun tells you EXACTLY where the problem is: `ValidateRequired
+  Failed=300` → 300 records dropped because `material` was missing.
+  `StageFailureException::context` is forwarded to `onStageError` so you log
+  the exact SKU + the missing fields.
+
+## Quick start
 
 ```bash
-composer require wizcodepl/lunar-product-normalizer
+composer require wizcodepl/lunar-supplier-normalizer
 ```
 
-## What's in the box
+Optionally publish the config file (only needed if you want to register
+drivers in `config/lunar-supplier-normalizer.php` instead of using the
+package defaults):
 
-```
-WizcodePl\LunarProductNormalizer\
-├── Contracts\Pipeline                interface — run(State $state): void
-├── State                             mutable bag passed between stages
-├── AbstractPipeline                  base — runs stages with try/catch + stop check
-├── AbstractDriver                    base — loads records, dispatches via pipelineFor()
-├── PipelineRun                       per-run + per-stage counters and timing
-└── Laravel\
-    ├── NormalizerServiceProvider     auto-discovered Laravel SP
-    └── SyncCommand                   `php artisan normalizer:sync {driver}`
+```bash
+php artisan vendor:publish --tag=lunar-supplier-normalizer-config
 ```
 
-## Concept
+Skeleton generator for a new supplier:
 
-```
-Driver         iterates State'y from supplier source
-   │           (loadStates() yields a State per record — HTTP API, file, queue, anything)
-   ▼
-Driver         decides which Pipeline class handles each State
-   │           (pipelineFor() — write any logic; null = skip)
-   ▼
-Pipeline       runs ordered Stages over the State
-   │           (each Stage reads inputs from State, writes outputs back)
-   ▼
-PipelineRun    accumulates stats: per-stage entered/exited/stopped/failed/duration
+```bash
+php artisan make:supplier-normalizer Acme --pipeline=Apparel
 ```
 
-## Example
+This creates:
+
+```
+app/SupplierPipelines/Acme/
+├── AcmeDriver.php                ← loadStates() with TODO
+├── AcmePipelineResolver.php      ← resolve() with TODO
+└── ApparelPipeline/
+    └── ApparelPipeline.php       ← stages() with TODO
+```
+
+Fill in the three TODOs, drop your stage classes into
+`ApparelPipeline/Stages/`, and register the driver in
+`config/lunar-supplier-normalizer.php`:
 
 ```php
-use WizcodePl\LunarProductNormalizer\AbstractDriver;
-use WizcodePl\LunarProductNormalizer\AbstractPipeline;
-use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarProductNormalizer\State;
+'drivers' => [
+    'acme' => App\SupplierPipelines\Acme\AcmeDriver::class,
+],
+```
 
-// Stage — pure function over State
+Run:
+
+```bash
+php artisan normalizer:sync acme --limit=10
+```
+
+Output:
+
+```
+Processed: 10  •  Unrouted: 0  •  Duration: 4.21s
+
++----------------------------------------+---------+-----------+--------+----------+
+| Stage                                  | Entered | Succeeded | Failed | Duration |
++----------------------------------------+---------+-----------+--------+----------+
+| Acme\Stages\MapBaseData                | 10      | 10        | 0      | 0.012s   |
+| Acme\Stages\NormalizeAttributes        | 10      | 10        | 0      | 0.034s   |
+| Acme\Stages\ResolveColor               | 10      | 10        | 0      | 0.008s   |
+| Acme\Stages\ValidateRequired           | 10      | 7         | 3      | 0.021s   |  ← 3 dropped
+| Acme\Stages\PersistProduct             | 7       | 7         | 0      | 0.842s   |
+| Acme\Stages\PersistDescription         | 7       | 7         | 0      | 0.045s   |
+| Acme\Stages\SyncImages                 | 7       | 7         | 0      | 1.234s   |
++----------------------------------------+---------+-----------+--------+----------+
+```
+
+Seven products landed in the database. Three failed at ValidateRequired —
+your `sync_quality` log channel will tell you per-SKU what was missing
+thanks to `StageFailureException::context`.
+
+## A stage is a tiny class
+
+```php
 class MapBaseData
 {
     public static function run(State $state): void
     {
         $raw = $state->get('rawData');
-        $state->set('baseData', ['sku' => $raw['Sku'], 'price' => $raw['Price']]);
+
+        $state->set('baseData', [
+            'sku' => $raw['Sku'],
+            'price' => $raw['Price'],
+            'brand' => $raw['Brand'],
+        ]);
     }
-}
-
-// Pipeline — declares the ordered list of Stages
-class BikesPipeline extends AbstractPipeline
-{
-    protected function stages(): array
-    {
-        return [MapBaseData::class /* , … */];
-    }
-}
-
-// Driver — knows where records come from AND which pipeline gets each one
-class MyDriver extends AbstractDriver
-{
-    public function __construct(private MyClient $client) {}
-
-    protected function loadStates(): iterable
-    {
-        foreach ($this->client->fetchAll() as $record) {
-            yield new State(['rawData' => $record]);
-        }
-    }
-
-    protected function pipelineFor(State $state): ?Pipeline
-    {
-        return new BikesPipeline();
-    }
-}
-
-// Run
-$driver = new MyDriver($client);
-$run = $driver->run(limit: 10);
-
-echo "Processed: {$run->getProcessed()}\n";
-echo "Duration: " . round($run->duration(), 2) . "s\n";
-foreach ($run->getStages() as $stage => $stats) {
-    printf("%s: %d entered, %d exited, %d failed\n", $stage,
-        $stats['entered'], $stats['exited'], $stats['failed']);
 }
 ```
 
-## State
+Stages typically come in three shapes inside an apparel pipeline:
 
-Mutable bag, used per-record:
+```
+ResolveProductType.php   → state.productType  (e.g. shirts, jackets, dresses)
+MapBaseData.php          → state.baseData     (sku, price, brand, weight)
+NormalizeAttributes.php  → state.attributes   (raw spec from supplier)
+ResolveColor.php         → state.attributes.color           (canonical enum label)
+ResolveSize.php          → state.attributes.size            (XS/S/M/L/XL/XXL)
+ResolveMaterial.php      → state.attributes.material        (Cotton/Wool/Polyester)
+ResolvePattern.php       → state.attributes.pattern         (Solid/Striped/Floral)
+ValidateRequired.php     → state.fail() if required attrs missing
+PersistProduct.php       → state.product, state.variant
+PersistColorOption.php   → ProductOption attach + value sync
+PersistSizeOption.php    → ProductOption attach + value sync
+PersistDescription.php   → write description to DB
+SyncImages.php           → download + attach media
+```
+
+## State — the mutable bag
+
+Every record gets its own `State`. Stages read and write through it:
 
 ```php
 $state = new State(['rawData' => $apiRecord]);
-$state->get('rawData');                           // read (with optional default)
-$state->set('baseData', [...]);                   // write
-$state->has('product');                           // boolean (true even if value is null)
-$state->stop();                                   // graceful short-circuit (no exception)
-$state->isStopped();                              // checked between stages
+
+$state->get('rawData');                  // read (with optional default)
+$state->set('baseData', [...]);          // write
+$state->has('product');                  // boolean (true even when value is null)
+$state->fail('Missing brand', [          // throws StageFailureException with context
+    'sku' => $sku,
+]);
 ```
 
-The Driver injects a `PipelineRun` instance under the reserved key `_run`. Don't write to
-that key in stages — the framework owns it.
+The driver injects `PipelineRun` under the reserved key `_run`. Don't touch
+that from inside stages — the package owns it.
 
-## AbstractPipeline
+## Failing a stage
 
-Concrete pipelines extend this and only declare `stages()`. Optionally override
-`onStageError()` for logging:
+`State::fail($message, $context = [])` throws a `StageFailureException`. The
+abstract pipeline catches it, increments the stage's `failed` counter, calls
+`onStageError($stage, $exception, $state)`, and stops the chain for that
+record.
 
 ```php
-class BikesPipeline extends AbstractPipeline
+class ResolveColor
 {
-    protected function stages(): array
+    public static function run(State $state): void
     {
-        return [
-            MapBaseData::class,
-            NormalizeAttributes::class,
-            // ...
-        ];
-    }
+        $attrs = $state->get('attributes', []);
+        $manufacturer = (string) ($attrs['manufacturer_color'] ?? '');
+        $color = self::match($manufacturer);
 
+        if ($color === null) {
+            $state->fail('Could not resolve color', [
+                'manufacturer_color' => $manufacturer,
+            ]);
+        }
+
+        $attrs['color'] = $color->label();
+        $state->set('attributes', $attrs);
+    }
+}
+```
+
+Override `onStageError` in your concrete pipeline to wire it to your logger:
+
+```php
+class ApparelPipeline extends AbstractPipeline
+{
     protected function onStageError(string $stage, \Throwable $e, State $state): void
     {
-        // log it, send to Sentry, whatever — the chain is already aborted at this point
+        Log::channel('sync_quality')->error('acme | stage failed', [
+            'stage' => $stage,
+            'sku' => ($state->get('baseData') ?? [])['sku'] ?? null,
+            'message' => $e->getMessage(),
+            ...($e instanceof StageFailureException ? $e->context : []),
+        ]);
     }
 }
 ```
 
-Per-stage flow inside `run()`:
+The `...$e->context` spread merges per-stage diagnostics (manufacturer values,
+the unparseable raw string, the missing field list, etc.) into the log record.
 
-1. Increment `entered` counter on the active `PipelineRun`
-2. `try { Stage::run($state) } catch (\Throwable $e) { onStageError(); return; }`
-3. Record duration
-4. If `$state->isStopped()` → increment `stopped`, return
-5. Increment `exited`, continue to next stage
+## Inconsistent data — Resolve\* stages
 
-## AbstractDriver
+The classic problem: two suppliers ship different strings for the same color.
 
-Drivers know **how** to load records and **which** pipeline gets each one. Override
-`loadStates()` to yield `State` instances and `pipelineFor()` to pick the pipeline:
+```
+Supplier A:  features.color.pl    = "Black"
+Supplier B:  features.kolor       = "Czarny"
+Supplier C:  manufacturer_color   = "Onyx Black"     (from spec table)
+Supplier D:  product.name         = "Crew Tee Black" (only inside the name)
+```
+
+Solution: a `ResolveColor` stage that maps every variant to the canonical
+`Color::Black` enum, with a substring fallback through a 50+ entry dictionary.
+
+For attributes with a stable domain (size, material, pattern) use PHP enums
+with a `label()` method. For the long-tail of color names, substring matching
+with locale-specific fallbacks works well.
+
+## Validating required data
+
+A `ValidateRequired` stage typically reads `state.productType`, checks which
+attributes that ProductType requires, and calls `$state->fail(...)` with the
+missing field list when anything is absent. The pipeline aborts for that
+record; the driver moves to the next one.
+
+## Per-stage invariant
+
+```
+Entered = Succeeded + Failed
+```
+
+Every record that entered a stage finishes in exactly one bucket. Failures
+on `ResolveX` mean unparseable input; failures on `Persist*` mean a DB
+constraint; failures on `SyncImages` mean the CDN was unreachable. The
+table after each sync tells you which one — no guessing.
+
+## How the engine works (in one paragraph)
+
+`AbstractPipeline::run()` iterates `stages()` in order, wraps each in a
+`try/catch (\Throwable)`, and on failure calls `onStageError($stage, $e,
+$state)` and stops the chain for that record. `AbstractDriver::run(?int
+$limit)` iterates `loadStates()` (a generator — `--limit=10` actually stops
+the HTTP fetch after 10 records), routes each State through the resolver,
+runs the chosen pipeline, and returns a `PipelineRun` with stats.
+
+## Commands
+
+```bash
+php artisan make:supplier-normalizer {Name} [--pipeline=Main] [--force]
+```
+
+Generator: scaffolds three files in `app/SupplierPipelines/{Name}/`.
+
+```bash
+php artisan normalizer:sync {driver} [--limit=N]
+```
+
+Run a sync. `{driver}` is the key from `config/lunar-supplier-normalizer.php`.
+Output: per-stage stats table + Processed/Unrouted/Duration headline.
+
+## End-to-end test
+
+Mock your API client or hit the live one — the package doesn't get in the way.
 
 ```php
-class MyDriver extends AbstractDriver
+#[Group('e2e')]
+class AcmeSupplierSyncTest extends TestCase
 {
-    public function __construct(private MyClient $client) {}
+    use RefreshDatabase;
 
-    protected function loadStates(): iterable
+    public function test_sync_creates_products_from_real_api(): void
     {
-        foreach ($this->client->stream() as $record) {
-            yield new State(['rawData' => $record]);
+        $run = app(AcmeDriver::class)->run(limit: 10);
+
+        // Strict: 0 failures means every sample record made it through
+        foreach ($run->getStages() as $stage => $stats) {
+            $this->assertSame(0, $stats['failed'],
+                "Stage {$stage} had {$stats['failed']} failures (entered={$stats['entered']})",
+            );
         }
-    }
 
-    protected function pipelineFor(State $state): ?Pipeline
-    {
-        // Look at $state->get('rawData') and pick — any logic.
-        return new BikesPipeline();
+        $this->assertGreaterThan(0, Product::count());
+
+        // Idempotency
+        $first = Product::count();
+        app(AcmeDriver::class)->run(limit: 10);
+        $this->assertSame($first, Product::count());
     }
 }
 ```
 
-`run(?int $limit = null): PipelineRun` walks `loadStates()`, calls `pipelineFor()` per
-state, breaks when limit reached. Generator + early break = lazy fetching.
+Skip from CI when network/credentials are unavailable:
+`vendor/bin/phpunit --exclude-group=e2e`.
 
-## PipelineRun
+## Requirements
 
-Returned by `Driver::run()`. Aggregated stats useful for logging, admin UI, or alerts:
+- PHP 8.2+
+- Laravel 11/12 (only required for `SyncCommand` +
+  `MakeSupplierNormalizerCommand` + `ServiceProvider`)
+- Lunar 1.3+ (only if you persist products into Lunar — the package itself
+  is Lunar-agnostic; persistence happens inside your own stages)
 
-```php
-$run = $driver->run();
-
-$run->getProcessed();                             // int — records driver iterated
-$run->getStartedAt();                             // \DateTimeImmutable
-$run->getFinishedAt();                            // ?\DateTimeImmutable (null until finish())
-$run->duration();                                 // float seconds (works during run too)
-$run->statsFor(MapBaseData::class);
-// ['entered' => 100, 'exited' => 95, 'stopped' => 0, 'failed' => 5, 'duration' => 2.34]
-$run->getStages();                                // all stages, insertion order
-$run->toArray();                                  // serializable for DB / JSON / log
-```
-
-`entered - exited - stopped - failed` should be 0 per stage at the end. A high `failed`
-on a specific stage tells you exactly where things break.
-
-## Laravel — `php artisan normalizer:sync {driver}`
-
-The package ships an auto-discovered service provider with one artisan command. Register
-your drivers in the published config:
-
-```bash
-php artisan vendor:publish --tag=lunar-product-normalizer-config
-```
-
-```php
-// config/lunar-product-normalizer.php
-return [
-    'drivers' => [
-        'polsport' => App\SupplierPipelines\Polsport\PolsportDriver::class,
-        'acme'     => App\SupplierPipelines\Acme\AcmeDriver::class,
-    ],
-];
-```
-
-Then:
-
-```bash
-php artisan normalizer:sync polsport
-php artisan normalizer:sync polsport --limit=10
-```
-
-The command resolves the driver through the container (so its constructor dependencies
-auto-wire), calls `run()`, and prints a per-stage stats table at the end.
+The core (`State`, `AbstractPipeline`, `AbstractDriver`, `PipelineRun`,
+`StageFailureException`) is plain PHP 8.2. Laravel is needed only for the
+optional artisan + service-provider layer.
 
 ## License
 

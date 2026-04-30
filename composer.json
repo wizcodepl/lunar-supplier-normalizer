@@ -1,5 +1,5 @@
 {
-    "name": "wizcodepl/lunar-product-normalizer",
+    "name": "wizcodepl/lunar-supplier-normalizer",
     "description": "Pipeline contracts and driver framework for normalizing supplier product feeds into Lunar.",
     "type": "library",
     "license": "MIT",
@@ -29,18 +29,18 @@
     },
     "autoload": {
         "psr-4": {
-            "WizcodePl\\LunarProductNormalizer\\": "src/"
+            "WizcodePl\\LunarSupplierNormalizer\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "WizcodePl\\LunarProductNormalizer\\Tests\\": "tests/"
+            "WizcodePl\\LunarSupplierNormalizer\\Tests\\": "tests/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "WizcodePl\\LunarProductNormalizer\\Laravel\\NormalizerServiceProvider"
+                "WizcodePl\\LunarSupplierNormalizer\\Laravel\\NormalizerServiceProvider"
             ]
         }
     },

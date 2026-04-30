@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Tests;
+namespace WizcodePl\LunarSupplierNormalizer\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarProductNormalizer\State;
+use WizcodePl\LunarSupplierNormalizer\Exceptions\StageFailureException;
+use WizcodePl\LunarSupplierNormalizer\State;
 
 class StateTest extends TestCase
 {
@@ -31,7 +32,7 @@ class StateTest extends TestCase
         $this->assertFalse($state->has('foo'));
 
         $state->set('foo', null);
-        $this->assertTrue($state->has('foo'), 'has() musi zwracać true nawet gdy wartość to null');
+        $this->assertTrue($state->has('foo'), 'has() must return true even when the stored value is null');
 
         $state->set('bar', 'x');
         $this->assertTrue($state->has('bar'));
@@ -45,13 +46,29 @@ class StateTest extends TestCase
         $this->assertSame('mtb', $state->get('productType'));
     }
 
-    public function test_stop_flips_is_stopped(): void
+    public function test_fail_throws_stage_failure_exception_with_message_and_empty_context(): void
     {
         $state = new State;
 
-        $this->assertFalse($state->isStopped());
-        $state->stop();
-        $this->assertTrue($state->isStopped());
+        try {
+            $state->fail('something went wrong');
+            $this->fail('Expected StageFailureException was not thrown');
+        } catch (StageFailureException $e) {
+            $this->assertSame('something went wrong', $e->getMessage());
+            $this->assertSame([], $e->context);
+        }
+    }
+
+    public function test_fail_carries_context_array(): void
+    {
+        $state = new State;
+
+        try {
+            $state->fail('boom', ['sku' => 'ABC123', 'value' => 'foo']);
+            $this->fail('Expected StageFailureException was not thrown');
+        } catch (StageFailureException $e) {
+            $this->assertSame(['sku' => 'ABC123', 'value' => 'foo'], $e->context);
+        }
     }
 
     public function test_keys_returns_set_keys_in_order(): void

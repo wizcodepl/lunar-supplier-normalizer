@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Laravel;
+namespace WizcodePl\LunarSupplierNormalizer\Laravel;
 
 use Illuminate\Support\ServiceProvider;
 
@@ -10,7 +10,7 @@ class NormalizerServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../../config/lunar-product-normalizer.php', 'lunar-product-normalizer');
+        $this->mergeConfigFrom(__DIR__.'/../../config/lunar-supplier-normalizer.php', 'lunar-supplier-normalizer');
     }
 
     public function boot(): void
@@ -18,11 +18,12 @@ class NormalizerServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 SyncCommand::class,
+                MakeSupplierNormalizerCommand::class,
             ]);
 
             $this->publishes([
-                __DIR__.'/../../config/lunar-product-normalizer.php' => config_path('lunar-product-normalizer.php'),
-            ], 'lunar-product-normalizer-config');
+                __DIR__.'/../../config/lunar-supplier-normalizer.php' => config_path('lunar-supplier-normalizer.php'),
+            ], 'lunar-supplier-normalizer-config');
         }
     }
 }

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Tests;
+namespace WizcodePl\LunarSupplierNormalizer\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarProductNormalizer\PipelineRun;
+use WizcodePl\LunarSupplierNormalizer\PipelineRun;
 
 class PipelineRunTest extends TestCase
 {
@@ -14,37 +14,36 @@ class PipelineRunTest extends TestCase
         $run = new PipelineRun;
 
         $this->assertSame(
-            ['entered' => 0, 'exited' => 0, 'stopped' => 0, 'failed' => 0, 'duration' => 0.0],
+            ['entered' => 0, 'succeeded' => 0, 'failed' => 0, 'duration' => 0.0],
             $run->statsFor('UnknownStage'),
         );
         $this->assertSame(0, $run->getProcessed());
         $this->assertSame([], $run->getStages());
     }
 
-    public function test_entered_and_exited_increment_independently(): void
+    public function test_entered_and_succeeded_increment_independently(): void
     {
         $run = new PipelineRun;
         $run->entered('Stage');
         $run->entered('Stage');
-        $run->exited('Stage');
+        $run->succeeded('Stage');
 
         $stats = $run->statsFor('Stage');
         $this->assertSame(2, $stats['entered']);
-        $this->assertSame(1, $stats['exited']);
+        $this->assertSame(1, $stats['succeeded']);
     }
 
-    public function test_stopped_and_failed_increment(): void
+    public function test_failed_increments(): void
     {
         $run = new PipelineRun;
         $run->entered('Stage');
-        $run->stopped('Stage');
+        $run->failed('Stage');
         $run->entered('Stage');
         $run->failed('Stage');
 
         $stats = $run->statsFor('Stage');
         $this->assertSame(2, $stats['entered']);
-        $this->assertSame(1, $stats['stopped']);
-        $this->assertSame(1, $stats['failed']);
+        $this->assertSame(2, $stats['failed']);
     }
 
     public function test_stage_duration_accumulates(): void
@@ -65,6 +64,18 @@ class PipelineRunTest extends TestCase
         $run->processed();
 
         $this->assertSame(2, $run->getProcessed());
+    }
+
+    public function test_unrouted_counter_increments_per_call(): void
+    {
+        $run = new PipelineRun;
+        $this->assertSame(0, $run->getUnrouted());
+
+        $run->unrouted();
+        $run->unrouted();
+        $run->unrouted();
+
+        $this->assertSame(3, $run->getUnrouted());
     }
 
     public function test_duration_grows_during_run(): void
@@ -105,7 +116,7 @@ class PipelineRunTest extends TestCase
     {
         $run = new PipelineRun;
         $run->entered('Stage');
-        $run->exited('Stage');
+        $run->succeeded('Stage');
         $run->stageDuration('Stage', 0.1);
         $run->processed();
         $run->finish();
@@ -117,7 +128,7 @@ class PipelineRunTest extends TestCase
         $this->assertArrayHasKey('duration', $array);
         $this->assertSame(1, $array['processed']);
         $this->assertSame(1, $array['stages']['Stage']['entered']);
-        $this->assertSame(1, $array['stages']['Stage']['exited']);
+        $this->assertSame(1, $array['stages']['Stage']['succeeded']);
     }
 
     public function test_get_stages_returns_buckets_in_insertion_order(): void

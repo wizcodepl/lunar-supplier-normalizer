@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Contracts;
+namespace WizcodePl\LunarSupplierNormalizer\Contracts;
 
-use WizcodePl\LunarProductNormalizer\State;
+use WizcodePl\LunarSupplierNormalizer\State;
 
 interface Pipeline
 {

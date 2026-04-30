@@ -2,25 +2,16 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer;
+namespace WizcodePl\LunarSupplierNormalizer;
 
-use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
+use WizcodePl\LunarSupplierNormalizer\Contracts\PipelineResolver;
 
-/**
- * Driver = źródło State'ów + routing do pipeline'ów.
- *
- *   loadStates()    — skąd brać dane i jak skonstruować State (HTTP, plik, queue,
- *                     dedup, kształt initialnego bagu)
- *   pipelineFor()   — który pipeline przyjmuje dany State (zwraca null = skip)
- *
- * AbstractDriver::run() iteruje State'y z loadStates(), per State pyta pipelineFor(),
- * woła pipeline, respektuje limit. Zwraca PipelineRun z licznikami per stage + timing.
- *
- * Generator w loadStates() pozwala leniwe ładowanie (przy limicie driver przerywa
- * pętlę zanim subklasa załaduje wszystko).
- */
 abstract class AbstractDriver
 {
+    public function __construct(
+        protected readonly PipelineResolver $resolver,
+    ) {}
+
     final public function run(?int $limit = null): PipelineRun
     {
         $run = new PipelineRun;
@@ -29,8 +20,12 @@ abstract class AbstractDriver
         foreach ($this->loadStates() as $state) {
             $state->set('_run', $run);
 
-            $pipeline = $this->pipelineFor($state);
-            $pipeline?->run($state);
+            $pipeline = $this->resolver->resolve($state);
+            if ($pipeline !== null) {
+                $pipeline->run($state);
+            } else {
+                $run->unrouted();
+            }
 
             $run->processed();
 
@@ -45,10 +40,6 @@ abstract class AbstractDriver
         return $run;
     }
 
-    /**
-     * @return iterable<int, State>
-     */
+    /** @return iterable<int, State> */
     abstract protected function loadStates(): iterable;
-
-    abstract protected function pipelineFor(State $state): ?Pipeline;
 }

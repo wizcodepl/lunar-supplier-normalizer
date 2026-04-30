@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Laravel;
+namespace WizcodePl\LunarSupplierNormalizer\Laravel;
 
 use Illuminate\Console\Command;
-use WizcodePl\LunarProductNormalizer\AbstractDriver;
+use WizcodePl\LunarSupplierNormalizer\AbstractDriver;
 
 class SyncCommand extends Command
 {
     protected $signature = 'normalizer:sync
-                            {driver : Driver name from config(lunar-product-normalizer.drivers)}
+                            {driver : Driver name from config(lunar-supplier-normalizer.drivers)}
                             {--limit= : Max records to process}';
 
     protected $description = 'Run a registered supplier driver and print per-stage stats';
@@ -24,10 +24,10 @@ class SyncCommand extends Command
             return self::FAILURE;
         }
 
-        $drivers = (array) config('lunar-product-normalizer.drivers', []);
+        $drivers = (array) config('lunar-supplier-normalizer.drivers', []);
 
         if (! isset($drivers[$name])) {
-            $this->error("Driver [{$name}] is not registered in config(lunar-product-normalizer.drivers).");
+            $this->error("Driver [{$name}] is not registered in config(lunar-supplier-normalizer.drivers).");
             $this->line('Available: '.($drivers === [] ? '<none>' : implode(', ', array_keys($drivers))));
 
             return self::FAILURE;
@@ -62,7 +62,12 @@ class SyncCommand extends Command
         }
 
         $this->newLine();
-        $this->info(sprintf('Processed: %d  •  Duration: %.2fs', $run->getProcessed(), $run->duration()));
+        $this->info(sprintf(
+            'Processed: %d  •  Unrouted: %d  •  Duration: %.2fs',
+            $run->getProcessed(),
+            $run->getUnrouted(),
+            $run->duration(),
+        ));
         $this->newLine();
 
         $rows = [];
@@ -70,15 +75,14 @@ class SyncCommand extends Command
             $rows[] = [
                 $stage,
                 $stats['entered'],
-                $stats['exited'],
-                $stats['stopped'],
+                $stats['succeeded'],
                 $stats['failed'],
                 sprintf('%.3fs', $stats['duration']),
             ];
         }
 
         if ($rows !== []) {
-            $this->table(['Stage', 'Entered', 'Exited', 'Stopped', 'Failed', 'Duration'], $rows);
+            $this->table(['Stage', 'Entered', 'Succeeded', 'Failed', 'Duration'], $rows);
         }
 
         return self::SUCCESS;

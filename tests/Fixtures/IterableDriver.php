@@ -2,37 +2,33 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Tests\Fixtures;
+namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures;
 
 use Closure;
-use WizcodePl\LunarProductNormalizer\AbstractDriver;
-use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarProductNormalizer\State;
+use WizcodePl\LunarSupplierNormalizer\AbstractDriver;
+use WizcodePl\LunarSupplierNormalizer\Contracts\Pipeline;
+use WizcodePl\LunarSupplierNormalizer\State;
 
 /**
- * Driver który po prostu yield-uje State'y z tablicy podanej przy konstrukcji,
- * a routing deleguje do closure (`$routeFn(State): ?Pipeline`). Dzięki temu test
- * może w jednej linii skonfigurować "wszystko leci do tego pipeline'a" albo
- * "wszystko zwraca null", bez osobnych klas Routera.
+ * Driver that yields States from an array supplied at construction. For test
+ * convenience it takes a closure as the routing function — wrapped in a
+ * ClosureResolver to satisfy the AbstractDriver constructor signature.
  */
 class IterableDriver extends AbstractDriver
 {
     /**
-     * @param  iterable<int, State>  $states
      * @param  Closure(State): ?Pipeline  $routeFn
+     * @param  iterable<int, State>  $states
      */
     public function __construct(
-        private readonly Closure $routeFn,
+        Closure $routeFn,
         private readonly iterable $states,
-    ) {}
+    ) {
+        parent::__construct(new ClosureResolver($routeFn));
+    }
 
     protected function loadStates(): iterable
     {
         yield from $this->states;
-    }
-
-    protected function pipelineFor(State $state): ?Pipeline
-    {
-        return ($this->routeFn)($state);
     }
 }

@@ -7,21 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-04-30
+
 ### Added
 - `Contracts\Pipeline` — interface (`run(State): void`)
-- `State` — mutable per-record bag (`get/set/has/keys` + `stop/isStopped`)
-- `AbstractPipeline` — base class running ordered stages with per-stage `try/catch`,
-  `state.stop()` short-circuit, optional `onStageError()` hook, per-stage timing
+- `Contracts\PipelineResolver` — interface (`resolve(State): ?Pipeline`)
+- `State` — mutable per-record bag with `get/set/has/keys` and
+  `fail(string $message, array $context = [])`
+- `Exceptions\StageFailureException` — thrown by `State::fail()`, carries a
+  `public readonly array $context` forwarded to `onStageError`
+- `AbstractPipeline` — base class running ordered stages with per-stage
+  `try/catch (\Throwable)`, optional `onStageError()` hook, per-stage timing
 - `AbstractDriver` — base class iterating `loadStates()`, dispatching through
-  `pipelineFor()`, honouring `?int $limit`; returns `PipelineRun` with stats
-- `PipelineRun` — per-stage counters (`entered/exited/stopped/failed/duration`)
-  plus per-run `started_at/finished_at/duration` + `processed`
-- `Laravel\NormalizerServiceProvider` — auto-discovered, registers the artisan command
-  and publishes the config file
-- `Laravel\SyncCommand` — `php artisan normalizer:sync {driver} {--limit=}`, resolves
-  drivers from `config('lunar-product-normalizer.drivers')`, prints per-stage stats table
+  the resolver, honouring `?int $limit`; returns `PipelineRun` with stats
+- `PipelineRun` — per-stage counters (`entered/succeeded/failed/duration`)
+  plus per-run `started_at/finished_at/duration` + `processed/unrouted`
+- `Laravel\NormalizerServiceProvider` — auto-discovered SP, registers the
+  artisan commands, publishes the config file
+- `Laravel\SyncCommand` — `php artisan normalizer:sync {driver} {--limit=}`,
+  resolves drivers from `config('lunar-supplier-normalizer.drivers')`,
+  prints per-stage stats table
+- `Laravel\MakeSupplierNormalizerCommand` —
+  `php artisan make:supplier-normalizer {Name} [--pipeline=Main] [--force]`,
+  scaffolds Driver / PipelineResolver / Pipeline files
 
 ### Notes
-- Core (State, AbstractPipeline, AbstractDriver, PipelineRun) is pure PHP 8.2+.
-  Laravel 11/12 is required only for the optional artisan command + service provider.
-- Concrete pipelines, stages, drivers, and supplier clients live in the consuming app.
+- The core (State, AbstractPipeline, AbstractDriver, PipelineRun,
+  StageFailureException) is plain PHP 8.2+. Laravel 11/12 is required only
+  for the optional artisan commands and service provider.
+- Concrete pipelines, stages, drivers, and supplier clients live in the
+  consuming application.

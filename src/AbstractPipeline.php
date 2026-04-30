@@ -2,22 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer;
+namespace WizcodePl\LunarSupplierNormalizer;
 
-use WizcodePl\LunarProductNormalizer\Contracts\Pipeline;
+use WizcodePl\LunarSupplierNormalizer\Contracts\Pipeline;
 
-/**
- * Concrete pipelines extend this and declare their stages() — the base handles the
- * per-stage try/catch, the early-stop check, the optional error hook, and per-stage
- * timing. Stages są klasami z `public static function run(State $state): void` —
- * czytają z bagu, dopisują do bagu.
- *
- * State jest budowany przez Drivera i wstrzykiwany — pipeline sam nic nie sieje.
- * Concrete pipeline ma do override'u tylko stages() i (opcjonalnie) onStageError().
- *
- * Jeśli Driver wrzucił PipelineRun pod kluczem `_run`, AbstractPipeline tickuje
- * liczniki + akumuluje czas per stage. Bez `_run` w State nadal działa — null-safe.
- */
 abstract class AbstractPipeline implements Pipeline
 {
     final public function run(State $state): void
@@ -39,32 +27,12 @@ abstract class AbstractPipeline implements Pipeline
             }
 
             $run?->stageDuration($stage, microtime(true) - $start);
-
-            if ($state->isStopped()) {
-                $run?->stopped($stage);
-
-                return;
-            }
-
-            $run?->exited($stage);
+            $run?->succeeded($stage);
         }
     }
 
-    /**
-     * Ordered list of stage class strings to run. Each class must expose
-     * `public static function run(State $state): void`.
-     *
-     * @return array<int, class-string>
-     */
+    /** @return array<int, class-string> */
     abstract protected function stages(): array;
 
-    /**
-     * Called when a stage throws. Default is silent — the pipeline run aborts
-     * (return is in run()), the exception is swallowed. Override to log,
-     * report, or rethrow.
-     */
-    protected function onStageError(string $stage, \Throwable $e, State $state): void
-    {
-        // intentionally empty — override in concrete pipelines to log
-    }
+    protected function onStageError(string $stage, \Throwable $e, State $state): void {}
 }

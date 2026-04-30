@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Tests\Fixtures\Stages;
+namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages;
 
 use RuntimeException;
-use WizcodePl\LunarProductNormalizer\State;
+use WizcodePl\LunarSupplierNormalizer\State;
 
 class ThrowingStage
 {

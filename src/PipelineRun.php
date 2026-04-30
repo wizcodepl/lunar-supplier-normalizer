@@ -2,28 +2,11 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer;
+namespace WizcodePl\LunarSupplierNormalizer;
 
-/**
- * Statystyka jednego przebiegu Drivera. Driver tworzy obiekt i wrzuca go w State
- * (klucz `_run`), AbstractPipeline po kolei tickuje liczniki per stage:
- *
- *   entered  — ile rekordów weszło do stage'a (zaraz przed wywołaniem)
- *   exited   — ile wyszło zdrowo (poszło dalej)
- *   stopped  — ile się tu grzecznie zatrzymało (state->stop())
- *   failed   — ile wybuchło wyjątkiem
- *   duration — łączny czas (sekundy, float) spędzony w tym stage'u przez wszystkie rekordy
- *
- * Dla każdego rekordu: dokładnie jeden stage dostaje exited (gdy rekord przeszedł
- * cały pipeline — to ostatni stage), albo dokładnie jeden stopped/failed (i żaden
- * stage po nim już nie dostaje entered). Czyli per rekord łączna suma stopped+failed
- * wynosi 0 lub 1, a entered-exited mówi "zatrzymało się TUTAJ".
- *
- * Driver na końcu woła finish() — domyka timestamp i zatrzymuje stoper.
- */
 final class PipelineRun
 {
-    /** @var array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}> */
+    /** @var array<string, array{entered: int, succeeded: int, failed: int, duration: float}> */
     private array $stages = [];
 
     private \DateTimeImmutable $startedAt;
@@ -35,6 +18,8 @@ final class PipelineRun
     private ?float $finishedAtMicro = null;
 
     private int $processed = 0;
+
+    private int $unrouted = 0;
 
     public function __construct()
     {
@@ -48,16 +33,10 @@ final class PipelineRun
         $this->stages[$stage]['entered']++;
     }
 
-    public function exited(string $stage): void
+    public function succeeded(string $stage): void
     {
         $this->ensureBucket($stage);
-        $this->stages[$stage]['exited']++;
-    }
-
-    public function stopped(string $stage): void
-    {
-        $this->ensureBucket($stage);
-        $this->stages[$stage]['stopped']++;
+        $this->stages[$stage]['succeeded']++;
     }
 
     public function failed(string $stage): void
@@ -77,6 +56,11 @@ final class PipelineRun
         $this->processed++;
     }
 
+    public function unrouted(): void
+    {
+        $this->unrouted++;
+    }
+
     public function finish(): void
     {
         $this->finishedAt = new \DateTimeImmutable;
@@ -86,6 +70,11 @@ final class PipelineRun
     public function getProcessed(): int
     {
         return $this->processed;
+    }
+
+    public function getUnrouted(): int
+    {
+        return $this->unrouted;
     }
 
     public function getStartedAt(): \DateTimeImmutable
@@ -98,34 +87,24 @@ final class PipelineRun
         return $this->finishedAt;
     }
 
-    /**
-     * Łączny czas trwania w sekundach. Jeśli finish() nie był wołany, zwraca czas
-     * od start do teraz — przydatne do progressu w trakcie długiego runa.
-     */
     public function duration(): float
     {
         return ($this->finishedAtMicro ?? microtime(true)) - $this->startedAtMicro;
     }
 
-    /**
-     * @return array{entered: int, exited: int, stopped: int, failed: int, duration: float}
-     */
+    /** @return array{entered: int, succeeded: int, failed: int, duration: float} */
     public function statsFor(string $stage): array
     {
-        return $this->stages[$stage] ?? ['entered' => 0, 'exited' => 0, 'stopped' => 0, 'failed' => 0, 'duration' => 0.0];
+        return $this->stages[$stage] ?? ['entered' => 0, 'succeeded' => 0, 'failed' => 0, 'duration' => 0.0];
     }
 
-    /**
-     * @return array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>
-     */
+    /** @return array<string, array{entered: int, succeeded: int, failed: int, duration: float}> */
     public function getStages(): array
     {
         return $this->stages;
     }
 
-    /**
-     * @return array{started_at: string, finished_at: ?string, duration: float, processed: int, stages: array<string, array{entered: int, exited: int, stopped: int, failed: int, duration: float}>}
-     */
+    /** @return array{started_at: string, finished_at: ?string, duration: float, processed: int, unrouted: int, stages: array<string, array{entered: int, succeeded: int, failed: int, duration: float}>} */
     public function toArray(): array
     {
         return [
@@ -133,6 +112,7 @@ final class PipelineRun
             'finished_at' => $this->finishedAt?->format(\DateTimeInterface::ATOM),
             'duration' => $this->duration(),
             'processed' => $this->processed,
+            'unrouted' => $this->unrouted,
             'stages' => $this->stages,
         ];
     }
@@ -140,7 +120,7 @@ final class PipelineRun
     private function ensureBucket(string $stage): void
     {
         if (! isset($this->stages[$stage])) {
-            $this->stages[$stage] = ['entered' => 0, 'exited' => 0, 'stopped' => 0, 'failed' => 0, 'duration' => 0.0];
+            $this->stages[$stage] = ['entered' => 0, 'succeeded' => 0, 'failed' => 0, 'duration' => 0.0];
         }
     }
 }

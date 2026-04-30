@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarProductNormalizer\Tests\Fixtures;
+namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures;
 
-use WizcodePl\LunarProductNormalizer\AbstractPipeline;
-use WizcodePl\LunarProductNormalizer\State;
+use WizcodePl\LunarSupplierNormalizer\AbstractPipeline;
+use WizcodePl\LunarSupplierNormalizer\State;
 
 class RecordingPipeline extends AbstractPipeline
 {
