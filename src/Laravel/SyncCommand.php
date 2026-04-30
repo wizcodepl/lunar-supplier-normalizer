@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Laravel;
+namespace WizcodePl\LaravelPipe\Laravel;
 
 use Illuminate\Console\Command;
-use WizcodePl\LunarSupplierNormalizer\AbstractDriver;
-use WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+use WizcodePl\LaravelPipe\AbstractDriver;
+use WizcodePl\LaravelPipe\Contracts\ReportChannel;
+use WizcodePl\LaravelPipe\PipelineRun;
 
 class SyncCommand extends Command
 {
-    protected $signature = 'normalizer:sync
-                            {driver : Driver name from config(lunar-supplier-normalizer.drivers)}
+    protected $signature = 'pipe:sync
+                            {driver : Driver name from config(laravel-pipe.drivers)}
                             {--limit= : Max records to process}
-                            {--report= : Comma-separated channel names from config(lunar-supplier-normalizer.reports.channels), e.g. --report=xlsx,slack}';
+                            {--report= : Comma-separated channel names from config(laravel-pipe.reports.channels), e.g. --report=xlsx,slack}';
 
     protected $description = 'Run a registered supplier driver and print per-stage stats';
 
@@ -27,10 +27,10 @@ class SyncCommand extends Command
             return self::FAILURE;
         }
 
-        $drivers = (array) config('lunar-supplier-normalizer.drivers', []);
+        $drivers = (array) config('laravel-pipe.drivers', []);
 
         if (! isset($drivers[$name])) {
-            $this->error("Driver [{$name}] is not registered in config(lunar-supplier-normalizer.drivers).");
+            $this->error("Driver [{$name}] is not registered in config(laravel-pipe.drivers).");
             $this->line('Available: '.($drivers === [] ? '<none>' : implode(', ', array_keys($drivers))));
 
             return self::FAILURE;
@@ -103,7 +103,7 @@ class SyncCommand extends Command
             return self::SUCCESS;
         }
 
-        $registered = (array) config('lunar-supplier-normalizer.reports.channels', []);
+        $registered = (array) config('laravel-pipe.reports.channels', []);
         $names = array_filter(array_map('trim', explode(',', $option)));
 
         $exitCode = self::SUCCESS;

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests;
+namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarSupplierNormalizer\State;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\IterableDriver;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\RecordingPipeline;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\Append1Stage;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\CapturingStage;
+use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Tests\Fixtures\IterableDriver;
+use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\CapturingStage;
 
 class AbstractDriverTest extends TestCase
 {

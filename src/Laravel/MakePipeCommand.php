@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Laravel;
+namespace WizcodePl\LaravelPipe\Laravel;
 
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 
-class MakeSupplierNormalizerCommand extends Command
+class MakePipeCommand extends Command
 {
-    protected $signature = 'make:supplier-normalizer
-                            {name : Supplier name in StudlyCase (e.g. Acme, EcoBike)}
+    protected $signature = 'make:pipe
+                            {name : Pipe (supplier) name in StudlyCase (e.g. Acme, EcoBike)}
                             {--pipeline=Main : Default pipeline name (StudlyCase)}
                             {--force : Overwrite existing files}';
 
-    protected $description = 'Scaffold a new supplier normalizer (Driver + Resolver + Pipeline + Stages skeleton)';
+    protected $description = 'Scaffold a new pipe (Driver + Resolver + Pipeline + Stages skeleton)';
 
     public function handle(Filesystem $files): int
     {
@@ -31,7 +31,7 @@ class MakeSupplierNormalizerCommand extends Command
         $pipelineName = Str::studly($rawPipeline).'Pipeline';
         $force = (bool) $this->option('force');
 
-        $base = app_path("SupplierPipelines/{$name}");
+        $base = app_path("Pipes/{$name}");
 
         $targets = [
             "{$base}/{$name}Driver.php" => $this->driverStub($name),
@@ -56,11 +56,11 @@ class MakeSupplierNormalizerCommand extends Command
         $this->line("  1. Implement <info>{$name}Driver::loadStates()</info> — fetch records, yield State per record.");
         $this->line("  2. Implement <info>{$name}PipelineResolver::resolve()</info> — map record → Pipeline class.");
         $this->line("  3. Add stages under <info>{$pipelineName}/Stages/</info> and list them in <info>{$pipelineName}::stages()</info>.");
-        $this->line('  4. Register driver in <info>config/lunar-supplier-normalizer.php</info>:');
+        $this->line('  4. Register driver in <info>config/laravel-pipe.php</info>:');
         $this->line("       'drivers' => [");
-        $this->line("           '".Str::kebab($name)."' => App\\SupplierPipelines\\{$name}\\{$name}Driver::class,");
+        $this->line("           '".Str::kebab($name)."' => App\\Pipes\\{$name}\\{$name}Driver::class,");
         $this->line('       ],');
-        $this->line('  5. Run: <info>php artisan normalizer:sync '.Str::kebab($name).'</info>');
+        $this->line('  5. Run: <info>php artisan pipe:sync '.Str::kebab($name).'</info>');
 
         return self::SUCCESS;
     }
@@ -72,10 +72,10 @@ class MakeSupplierNormalizerCommand extends Command
 
         declare(strict_types=1);
 
-        namespace App\\SupplierPipelines\\{$name};
+        namespace App\\Pipes\\{$name};
 
-        use WizcodePl\\LunarSupplierNormalizer\\AbstractDriver;
-        use WizcodePl\\LunarSupplierNormalizer\\State;
+        use WizcodePl\\LaravelPipe\\AbstractDriver;
+        use WizcodePl\\LaravelPipe\\State;
 
         class {$name}Driver extends AbstractDriver
         {
@@ -87,7 +87,7 @@ class MakeSupplierNormalizerCommand extends Command
 
             protected function loadStates(): iterable
             {
-                // TODO: fetch records from the supplier (HTTP API, file, queue, anything)
+                // TODO: fetch records from the source (HTTP API, file, queue, anything)
                 //       and yield a State per record. Remember to dedupe by record id.
                 //
                 // Example:
@@ -109,12 +109,12 @@ class MakeSupplierNormalizerCommand extends Command
 
         declare(strict_types=1);
 
-        namespace App\\SupplierPipelines\\{$name};
+        namespace App\\Pipes\\{$name};
 
-        use App\\SupplierPipelines\\{$name}\\{$pipelineName}\\{$pipelineName};
-        use WizcodePl\\LunarSupplierNormalizer\\Contracts\\Pipeline;
-        use WizcodePl\\LunarSupplierNormalizer\\Contracts\\PipelineResolver as PipelineResolverContract;
-        use WizcodePl\\LunarSupplierNormalizer\\State;
+        use App\\Pipes\\{$name}\\{$pipelineName}\\{$pipelineName};
+        use WizcodePl\\LaravelPipe\\Contracts\\Pipeline;
+        use WizcodePl\\LaravelPipe\\Contracts\\PipelineResolver as PipelineResolverContract;
+        use WizcodePl\\LaravelPipe\\State;
 
         class {$name}PipelineResolver implements PipelineResolverContract
         {
@@ -138,16 +138,18 @@ class MakeSupplierNormalizerCommand extends Command
 
     private function pipelineStub(string $name, string $pipelineName): string
     {
+        $logTag = strtolower($name);
+
         return <<<PHP
         <?php
 
         declare(strict_types=1);
 
-        namespace App\\SupplierPipelines\\{$name}\\{$pipelineName};
+        namespace App\\Pipes\\{$name}\\{$pipelineName};
 
         use Illuminate\\Support\\Facades\\Log;
-        use WizcodePl\\LunarSupplierNormalizer\\AbstractPipeline;
-        use WizcodePl\\LunarSupplierNormalizer\\State;
+        use WizcodePl\\LaravelPipe\\AbstractPipeline;
+        use WizcodePl\\LaravelPipe\\State;
 
         class {$pipelineName} extends AbstractPipeline
         {
@@ -158,13 +160,13 @@ class MakeSupplierNormalizerCommand extends Command
                 return [
                     // Stages\\MapBaseData::class,
                     // Stages\\NormalizeAttributes::class,
-                    // Stages\\PersistProduct::class,
+                    // Stages\\PersistRecord::class,
                 ];
             }
 
             protected function onStageError(string \$stage, \\Throwable \$e, State \$state): void
             {
-                Log::channel('sync_quality')->error('".strtolower($name)." | stage failed', [
+                Log::channel('sync_quality')->error('{$logTag} | stage failed', [
                     'stage' => \$stage,
                     'message' => \$e->getMessage(),
                 ]);

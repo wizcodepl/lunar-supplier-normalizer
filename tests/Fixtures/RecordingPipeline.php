@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures;
+namespace WizcodePl\LaravelPipe\Tests\Fixtures;
 
-use WizcodePl\LunarSupplierNormalizer\AbstractPipeline;
-use WizcodePl\LunarSupplierNormalizer\State;
+use WizcodePl\LaravelPipe\AbstractPipeline;
+use WizcodePl\LaravelPipe\State;
 
 class RecordingPipeline extends AbstractPipeline
 {

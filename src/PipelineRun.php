@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer;
+namespace WizcodePl\LaravelPipe;
 
 final class PipelineRun
 {

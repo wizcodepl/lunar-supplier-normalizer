@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Reports;
+namespace WizcodePl\LaravelPipe\Tests\Reports;
 
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
-use WizcodePl\LunarSupplierNormalizer\Reports\XlsxReportChannel;
+use WizcodePl\LaravelPipe\PipelineRun;
+use WizcodePl\LaravelPipe\Reports\XlsxReportChannel;
 
 class XlsxReportChannelTest extends TestCase
 {

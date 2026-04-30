@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-04-30
+
+### Changed (BREAKING)
+- Renamed package from `wizcodepl/lunar-supplier-normalizer` to `wizcodepl/laravel-pipe`
+- Renamed root namespace `WizcodePl\LunarSupplierNormalizer\` → `WizcodePl\LaravelPipe\`
+- Renamed config file `config/lunar-supplier-normalizer.php` → `config/laravel-pipe.php`
+  (config keys now `laravel-pipe.drivers`, `laravel-pipe.reports.*`)
+- Renamed service provider `Laravel\NormalizerServiceProvider` → `Laravel\PipeServiceProvider`
+- Renamed make command `Laravel\MakeSupplierNormalizerCommand` → `Laravel\MakePipeCommand`
+- Artisan commands renamed:
+  - `normalizer:sync` → `pipe:sync`
+  - `make:supplier-normalizer` → `make:pipe`
+- Generator now scaffolds into `app/Pipes/{Name}/` instead of `app/SupplierPipelines/{Name}/`
+- Publishable config tag renamed `lunar-supplier-normalizer-config` → `laravel-pipe-config`
+
+### Migration
+1. `composer remove wizcodepl/lunar-supplier-normalizer && composer require wizcodepl/laravel-pipe`
+2. Search-replace `WizcodePl\LunarSupplierNormalizer` → `WizcodePl\LaravelPipe` across the codebase
+3. Rename `config/lunar-supplier-normalizer.php` → `config/laravel-pipe.php` and update keys (`lunar-supplier-normalizer.*` → `laravel-pipe.*`)
+4. Replace artisan calls (`normalizer:sync` → `pipe:sync`, `make:supplier-normalizer` → `make:pipe`)
+5. Optionally move `app/SupplierPipelines/` → `app/Pipes/` (or keep as-is — only the generator location changed)
+
 ## [0.2.0] - 2026-04-30
 
 ### Added
@@ -19,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AbstractPipeline::buildFailureRecord(string $stage, \Throwable $e, State $state): array`
   — overridable hook to enrich failure records (e.g. inject SKU from baseData)
 - `SyncCommand --report=name1,name2` — dispatches the run through registered
-  report channels listed in `config('lunar-supplier-normalizer.reports.channels')`
+  report channels listed in `config('laravel-pipe.reports.channels')`
 - New config section `reports.channels` (mapping `<name> => <ReportChannel FQCN>`)
   and `reports.xlsx.directory` (output directory for the built-in channel)
 
@@ -41,13 +63,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the resolver, honouring `?int $limit`; returns `PipelineRun` with stats
 - `PipelineRun` — per-stage counters (`entered/succeeded/failed/duration`)
   plus per-run `started_at/finished_at/duration` + `processed/unrouted`
-- `Laravel\NormalizerServiceProvider` — auto-discovered SP, registers the
+- `Laravel\PipeServiceProvider` — auto-discovered SP, registers the
   artisan commands, publishes the config file
-- `Laravel\SyncCommand` — `php artisan normalizer:sync {driver} {--limit=}`,
-  resolves drivers from `config('lunar-supplier-normalizer.drivers')`,
+- `Laravel\SyncCommand` — `php artisan pipe:sync {driver} {--limit=}`,
+  resolves drivers from `config('laravel-pipe.drivers')`,
   prints per-stage stats table
-- `Laravel\MakeSupplierNormalizerCommand` —
-  `php artisan make:supplier-normalizer {Name} [--pipeline=Main] [--force]`,
+- `Laravel\MakePipeCommand` —
+  `php artisan make:pipe {Name} [--pipeline=Main] [--force]`,
   scaffolds Driver / PipelineResolver / Pipeline files
 
 ### Notes

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages;
+namespace WizcodePl\LaravelPipe\Tests\Fixtures\Stages;
 
-use WizcodePl\LunarSupplierNormalizer\State;
+use WizcodePl\LaravelPipe\State;
 
 class Append1Stage
 {

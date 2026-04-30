@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests;
+namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+use WizcodePl\LaravelPipe\PipelineRun;
 
 class PipelineRunTest extends TestCase
 {

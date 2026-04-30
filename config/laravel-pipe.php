@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use WizcodePl\LunarSupplierNormalizer\Reports\XlsxReportChannel;
+use WizcodePl\LaravelPipe\Reports\XlsxReportChannel;
 
 return [
     /*
@@ -11,16 +11,15 @@ return [
     |--------------------------------------------------------------------------
     |
     | Map of <name> => <driver FQCN> consumed by the
-    | `php artisan normalizer:sync {name}` command. Every registered driver
-    | must extend `WizcodePl\LunarSupplierNormalizer\AbstractDriver` and be
-    | resolvable through the container (auto-wiring works as long as the
-    | constructor uses typed dependencies — e.g. an API Client and a
-    | PipelineResolver).
+    | `php artisan pipe:sync {name}` command. Every registered driver must
+    | extend `WizcodePl\LaravelPipe\AbstractDriver` and be resolvable through
+    | the container (auto-wiring works as long as the constructor uses typed
+    | dependencies — e.g. an API Client and a PipelineResolver).
     */
 
     'drivers' => [
-        // 'acme'   => App\SupplierPipelines\Acme\AcmeDriver::class,
-        // 'globex' => App\SupplierPipelines\Globex\GlobexDriver::class,
+        // 'acme'   => App\Pipes\Acme\AcmeDriver::class,
+        // 'globex' => App\Pipes\Globex\GlobexDriver::class,
     ],
 
     /*
@@ -30,9 +29,9 @@ return [
     |
     | Map of <name> => <ReportChannel FQCN> invoked by `--report=<name>` (or
     | `--report=name1,name2`). Each class must implement
-    | `WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel`. They are
-    | resolved through the container, so type-hinted constructor dependencies
-    | are auto-wired.
+    | `WizcodePl\LaravelPipe\Contracts\ReportChannel`. They are resolved
+    | through the container, so type-hinted constructor dependencies are
+    | auto-wired.
     |
     | Built-in channels:
     |   - xlsx → writes a two-sheet (Stats + Details) Excel report into

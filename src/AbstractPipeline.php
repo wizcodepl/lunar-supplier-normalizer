@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer;
+namespace WizcodePl\LaravelPipe;
 
-use WizcodePl\LunarSupplierNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarSupplierNormalizer\Exceptions\StageFailureException;
+use WizcodePl\LaravelPipe\Contracts\Pipeline;
+use WizcodePl\LaravelPipe\Exceptions\StageFailureException;
 
 abstract class AbstractPipeline implements Pipeline
 {

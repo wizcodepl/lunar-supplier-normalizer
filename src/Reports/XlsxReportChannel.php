@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Reports;
+namespace WizcodePl\LaravelPipe\Reports;
 
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
-use WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+use WizcodePl\LaravelPipe\Contracts\ReportChannel;
+use WizcodePl\LaravelPipe\PipelineRun;
 
 class XlsxReportChannel implements ReportChannel
 {

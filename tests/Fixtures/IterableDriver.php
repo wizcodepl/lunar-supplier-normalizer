@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures;
+namespace WizcodePl\LaravelPipe\Tests\Fixtures;
 
 use Closure;
-use WizcodePl\LunarSupplierNormalizer\AbstractDriver;
-use WizcodePl\LunarSupplierNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarSupplierNormalizer\State;
+use WizcodePl\LaravelPipe\AbstractDriver;
+use WizcodePl\LaravelPipe\Contracts\Pipeline;
+use WizcodePl\LaravelPipe\State;
 
 /**
  * Driver that yields States from an array supplied at construction. For test

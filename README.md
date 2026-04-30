@@ -1,6 +1,8 @@
-# lunar-supplier-normalizer
+# laravel-pipe
 
-> Pipeline framework for normalizing multi-supplier product feeds into Lunar.
+> Stage-based pipeline framework for batch ETL of record streams in Laravel —
+> drivers, resolvers, per-stage stats and pluggable report channels (XLSX,
+> Slack, Mail).
 
 ## If you have multiple product suppliers...
 
@@ -79,27 +81,27 @@ This package is for that problem.
 ## Quick start
 
 ```bash
-composer require wizcodepl/lunar-supplier-normalizer
+composer require wizcodepl/laravel-pipe
 ```
 
 Optionally publish the config file (only needed if you want to register
-drivers in `config/lunar-supplier-normalizer.php` instead of using the
+drivers in `config/laravel-pipe.php` instead of using the
 package defaults):
 
 ```bash
-php artisan vendor:publish --tag=lunar-supplier-normalizer-config
+php artisan vendor:publish --tag=laravel-pipe-config
 ```
 
 Skeleton generator for a new supplier:
 
 ```bash
-php artisan make:supplier-normalizer Acme --pipeline=Apparel
+php artisan make:pipe Acme --pipeline=Apparel
 ```
 
 This creates:
 
 ```
-app/SupplierPipelines/Acme/
+app/Pipes/Acme/
 ├── AcmeDriver.php                ← loadStates() with TODO
 ├── AcmePipelineResolver.php      ← resolve() with TODO
 └── ApparelPipeline/
@@ -108,18 +110,18 @@ app/SupplierPipelines/Acme/
 
 Fill in the three TODOs, drop your stage classes into
 `ApparelPipeline/Stages/`, and register the driver in
-`config/lunar-supplier-normalizer.php`:
+`config/laravel-pipe.php`:
 
 ```php
 'drivers' => [
-    'acme' => App\SupplierPipelines\Acme\AcmeDriver::class,
+    'acme' => App\Pipes\Acme\AcmeDriver::class,
 ],
 ```
 
 Run:
 
 ```bash
-php artisan normalizer:sync acme --limit=10
+php artisan pipe:sync acme --limit=10
 ```
 
 Output:
@@ -294,16 +296,16 @@ runs the chosen pipeline, and returns a `PipelineRun` with stats.
 ## Commands
 
 ```bash
-php artisan make:supplier-normalizer {Name} [--pipeline=Main] [--force]
+php artisan make:pipe {Name} [--pipeline=Main] [--force]
 ```
 
-Generator: scaffolds three files in `app/SupplierPipelines/{Name}/`.
+Generator: scaffolds three files in `app/Pipes/{Name}/`.
 
 ```bash
-php artisan normalizer:sync {driver} [--limit=N]
+php artisan pipe:sync {driver} [--limit=N]
 ```
 
-Run a sync. `{driver}` is the key from `config/lunar-supplier-normalizer.php`.
+Run a sync. `{driver}` is the key from `config/laravel-pipe.php`.
 Output: per-stage stats table + Processed/Unrouted/Duration headline.
 
 ## Post-sync reporting (XLSX, Slack, Mail, …)
@@ -316,7 +318,7 @@ Out of the box you get an `xlsx` channel that writes a two-sheet workbook
 (`Stats` + `Details`) into `storage/app/sync-reports/`:
 
 ```bash
-php artisan normalizer:sync acme --report=xlsx
+php artisan pipe:sync acme --report=xlsx
 ```
 
 `Stats` mirrors the console table (one row per stage) plus run totals.
@@ -329,8 +331,8 @@ Add your own channel by implementing the contract and registering it:
 ```php
 namespace App\Reports;
 
-use WizcodePl\LunarSupplierNormalizer\Contracts\ReportChannel;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+use WizcodePl\LaravelPipe\Contracts\ReportChannel;
+use WizcodePl\LaravelPipe\PipelineRun;
 
 class SlackReportChannel implements ReportChannel
 {
@@ -345,7 +347,7 @@ class SlackReportChannel implements ReportChannel
 ```
 
 ```php
-// config/lunar-supplier-normalizer.php
+// config/laravel-pipe.php
 'reports' => [
     'channels' => [
         'xlsx'  => XlsxReportChannel::class,
@@ -355,7 +357,7 @@ class SlackReportChannel implements ReportChannel
 ```
 
 ```bash
-php artisan normalizer:sync acme --report=xlsx,slack
+php artisan pipe:sync acme --report=xlsx,slack
 ```
 
 Channels are resolved through the Laravel container, so type-hinted
@@ -414,7 +416,7 @@ Skip from CI when network/credentials are unavailable:
 
 - PHP 8.2+
 - Laravel 11/12 (only required for `SyncCommand` +
-  `MakeSupplierNormalizerCommand` + `ServiceProvider`)
+  `MakePipeCommand` + `PipeServiceProvider`)
 - Lunar 1.3+ (only if you persist products into Lunar — the package itself
   is Lunar-agnostic; persistence happens inside your own stages)
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Contracts;
+namespace WizcodePl\LaravelPipe\Contracts;
 
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
+use WizcodePl\LaravelPipe\PipelineRun;
 
 interface ReportChannel
 {

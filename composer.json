@@ -1,9 +1,9 @@
 {
-    "name": "wizcodepl/lunar-supplier-normalizer",
-    "description": "Pipeline contracts and driver framework for normalizing supplier product feeds into Lunar.",
+    "name": "wizcodepl/laravel-pipe",
+    "description": "Stage-based pipeline framework for batch ETL of record streams in Laravel — drivers, resolvers, per-stage stats and pluggable report channels (XLSX, Slack, Mail).",
     "type": "library",
     "license": "MIT",
-    "keywords": ["lunar", "lunarphp", "laravel", "ecommerce", "pim", "normalization", "pipeline", "etl", "driver"],
+    "keywords": ["laravel", "pipeline", "etl", "stage", "driver", "import", "sync", "feed", "normalization"],
     "authors": [
         {
             "name": "Wizcode",
@@ -30,18 +30,18 @@
     },
     "autoload": {
         "psr-4": {
-            "WizcodePl\\LunarSupplierNormalizer\\": "src/"
+            "WizcodePl\\LaravelPipe\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "WizcodePl\\LunarSupplierNormalizer\\Tests\\": "tests/"
+            "WizcodePl\\LaravelPipe\\Tests\\": "tests/"
         }
     },
     "extra": {
         "laravel": {
             "providers": [
-                "WizcodePl\\LunarSupplierNormalizer\\Laravel\\NormalizerServiceProvider"
+                "WizcodePl\\LaravelPipe\\Laravel\\PipeServiceProvider"
             ]
         }
     },

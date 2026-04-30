@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Fixtures;
+namespace WizcodePl\LaravelPipe\Tests\Fixtures;
 
 use Closure;
-use WizcodePl\LunarSupplierNormalizer\Contracts\Pipeline;
-use WizcodePl\LunarSupplierNormalizer\Contracts\PipelineResolver;
-use WizcodePl\LunarSupplierNormalizer\State;
+use WizcodePl\LaravelPipe\Contracts\Pipeline;
+use WizcodePl\LaravelPipe\Contracts\PipelineResolver;
+use WizcodePl\LaravelPipe\State;
 
 /**
  * Adapter Closure → PipelineResolver, used in tests so a resolver behaviour

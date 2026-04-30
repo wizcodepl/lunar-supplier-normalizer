@@ -2,45 +2,45 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests\Laravel;
+namespace WizcodePl\LaravelPipe\Tests\Laravel;
 
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Orchestra\Testbench\TestCase;
-use WizcodePl\LunarSupplierNormalizer\Laravel\NormalizerServiceProvider;
-use WizcodePl\LunarSupplierNormalizer\State;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\IterableDriver;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\RecordingPipeline;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\Append1Stage;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\FailingStage;
+use WizcodePl\LaravelPipe\Laravel\PipeServiceProvider;
+use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Tests\Fixtures\IterableDriver;
+use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\FailingStage;
 
 class SyncCommandTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [NormalizerServiceProvider::class];
+        return [PipeServiceProvider::class];
     }
 
     public function test_fails_when_driver_name_not_registered(): void
     {
-        $this->artisan('normalizer:sync', ['driver' => 'nope'])
+        $this->artisan('pipe:sync', ['driver' => 'nope'])
             ->expectsOutputToContain('Driver [nope] is not registered')
             ->assertExitCode(1);
     }
 
     public function test_fails_when_driver_class_does_not_exist(): void
     {
-        config()->set('lunar-supplier-normalizer.drivers.ghost', 'NonExistent\\GhostDriver');
+        config()->set('laravel-pipe.drivers.ghost', 'NonExistent\\GhostDriver');
 
-        $this->artisan('normalizer:sync', ['driver' => 'ghost'])
+        $this->artisan('pipe:sync', ['driver' => 'ghost'])
             ->expectsOutputToContain('non-existent class')
             ->assertExitCode(1);
     }
 
     public function test_fails_when_driver_class_does_not_extend_abstract_driver(): void
     {
-        config()->set('lunar-supplier-normalizer.drivers.bad', \stdClass::class);
+        config()->set('laravel-pipe.drivers.bad', \stdClass::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'bad'])
+        $this->artisan('pipe:sync', ['driver' => 'bad'])
             ->expectsOutputToContain('must extend')
             ->assertExitCode(1);
     }
@@ -54,9 +54,9 @@ class SyncCommandTest extends TestCase
         ];
 
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $states));
-        config()->set('lunar-supplier-normalizer.drivers.test', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.test', IterableDriver::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'test'])
+        $this->artisan('pipe:sync', ['driver' => 'test'])
             ->expectsOutputToContain('Running driver [test]')
             ->expectsOutputToContain('Processed: 2')
             ->assertExitCode(0);
@@ -73,9 +73,9 @@ class SyncCommandTest extends TestCase
         })();
 
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $generator));
-        config()->set('lunar-supplier-normalizer.drivers.test', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.test', IterableDriver::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'test', '--limit' => 5])
+        $this->artisan('pipe:sync', ['driver' => 'test', '--limit' => 5])
             ->expectsOutputToContain('Processed: 5')
             ->assertExitCode(0);
     }
@@ -83,9 +83,9 @@ class SyncCommandTest extends TestCase
     public function test_handles_empty_state_stream(): void
     {
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => null, []));
-        config()->set('lunar-supplier-normalizer.drivers.empty', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.empty', IterableDriver::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'empty'])
+        $this->artisan('pipe:sync', ['driver' => 'empty'])
             ->expectsOutputToContain('Processed: 0')
             ->assertExitCode(0);
     }
@@ -99,12 +99,12 @@ class SyncCommandTest extends TestCase
         ];
 
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => $pipeline, $states));
-        config()->set('lunar-supplier-normalizer.drivers.test', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.test', IterableDriver::class);
 
         $directory = sys_get_temp_dir().'/lsn-report-'.uniqid();
-        config()->set('lunar-supplier-normalizer.reports.xlsx.directory', $directory);
+        config()->set('laravel-pipe.reports.xlsx.directory', $directory);
 
-        $this->artisan('normalizer:sync', ['driver' => 'test', '--report' => 'xlsx'])
+        $this->artisan('pipe:sync', ['driver' => 'test', '--report' => 'xlsx'])
             ->expectsOutputToContain('Report sent via [xlsx]')
             ->assertExitCode(0);
 
@@ -128,9 +128,9 @@ class SyncCommandTest extends TestCase
     public function test_warns_on_unknown_report_channel(): void
     {
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => null, []));
-        config()->set('lunar-supplier-normalizer.drivers.empty', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.empty', IterableDriver::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'empty', '--report' => 'nope'])
+        $this->artisan('pipe:sync', ['driver' => 'empty', '--report' => 'nope'])
             ->expectsOutputToContain('Report channel [nope] is not registered')
             ->assertExitCode(1);
     }
@@ -138,9 +138,9 @@ class SyncCommandTest extends TestCase
     public function test_does_not_dispatch_report_when_flag_not_passed(): void
     {
         $this->app->bind(IterableDriver::class, fn () => new IterableDriver(fn () => null, []));
-        config()->set('lunar-supplier-normalizer.drivers.empty', IterableDriver::class);
+        config()->set('laravel-pipe.drivers.empty', IterableDriver::class);
 
-        $this->artisan('normalizer:sync', ['driver' => 'empty'])
+        $this->artisan('pipe:sync', ['driver' => 'empty'])
             ->doesntExpectOutputToContain('Report sent')
             ->assertExitCode(0);
     }

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer;
+namespace WizcodePl\LaravelPipe;
 
-use WizcodePl\LunarSupplierNormalizer\Contracts\PipelineResolver;
+use WizcodePl\LaravelPipe\Contracts\PipelineResolver;
 
 abstract class AbstractDriver
 {

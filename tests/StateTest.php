@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests;
+namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarSupplierNormalizer\Exceptions\StageFailureException;
-use WizcodePl\LunarSupplierNormalizer\State;
+use WizcodePl\LaravelPipe\Exceptions\StageFailureException;
+use WizcodePl\LaravelPipe\State;
 
 class StateTest extends TestCase
 {

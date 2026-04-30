@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace WizcodePl\LunarSupplierNormalizer\Tests;
+namespace WizcodePl\LaravelPipe\Tests;
 
 use PHPUnit\Framework\TestCase;
-use WizcodePl\LunarSupplierNormalizer\PipelineRun;
-use WizcodePl\LunarSupplierNormalizer\State;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\RecordingPipeline;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\Append1Stage;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\Append2Stage;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\FailingStage;
-use WizcodePl\LunarSupplierNormalizer\Tests\Fixtures\Stages\ThrowingStage;
+use WizcodePl\LaravelPipe\PipelineRun;
+use WizcodePl\LaravelPipe\State;
+use WizcodePl\LaravelPipe\Tests\Fixtures\RecordingPipeline;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append1Stage;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\Append2Stage;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\FailingStage;
+use WizcodePl\LaravelPipe\Tests\Fixtures\Stages\ThrowingStage;
 
 class AbstractPipelineTest extends TestCase
 {
