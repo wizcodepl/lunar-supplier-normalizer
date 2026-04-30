@@ -1,5 +1,9 @@
 # laravel-pipe
 
+[![Tests](https://github.com/wizcodepl/laravel-pipe/actions/workflows/tests.yml/badge.svg)](https://github.com/wizcodepl/laravel-pipe/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![PHP Version](https://img.shields.io/badge/php-%5E8.2-blue.svg)](https://php.net)
+
 > Stage-based pipeline framework for batch ETL of record streams in Laravel —
 > drivers, resolvers, per-stage stats and pluggable report channels (XLSX,
 > Slack, Mail).
@@ -7,7 +11,7 @@
 ## If you have multiple product suppliers...
 
 Each one ships their catalog in a different shape. Supplier A serves a JSON
-REST API with translations under `name.pl`. Supplier B emits an XML feed with
+REST API with translations under `name.{locale}`. Supplier B emits an XML feed with
 parameters embedded as `<table><tr><td>` HTML inside the description. Supplier
 C hands you a CSV with questionable encoding. Supplier D needs OAuth + an MD5
 hash signed with a timestamp to mint a token that expires every hour.
@@ -167,15 +171,15 @@ class MapBaseData
 Stages typically come in three shapes inside an apparel pipeline:
 
 ```
-ResolveProductType.php   → state.productType  (e.g. shirts, jackets, dresses)
-MapBaseData.php          → state.baseData     (sku, price, brand, weight)
-NormalizeAttributes.php  → state.attributes   (raw spec from supplier)
-ResolveColor.php         → state.attributes.color           (canonical enum label)
-ResolveSize.php          → state.attributes.size            (XS/S/M/L/XL/XXL)
-ResolveMaterial.php      → state.attributes.material        (Cotton/Wool/Polyester)
-ResolvePattern.php       → state.attributes.pattern         (Solid/Striped/Floral)
-ValidateRequired.php     → state.fail() if required attrs missing
-PersistProduct.php       → state.product, state.variant
+ResolveProductType.php   → item.productType  (e.g. shirts, jackets, dresses)
+MapBaseData.php          → item.baseData     (sku, price, brand, weight)
+NormalizeAttributes.php  → item.attributes   (raw spec from supplier)
+ResolveColor.php         → item.attributes.color           (canonical enum label)
+ResolveSize.php          → item.attributes.size            (XS/S/M/L/XL/XXL)
+ResolveMaterial.php      → item.attributes.material        (Cotton/Wool/Polyester)
+ResolvePattern.php       → item.attributes.pattern         (Solid/Striped/Floral)
+ValidateRequired.php     → item.fail() if required attrs missing
+PersistProduct.php       → item.product, item.variant
 PersistColorOption.php   → ProductOption attach + value sync
 PersistSizeOption.php    → ProductOption attach + value sync
 PersistDescription.php   → write description to DB
@@ -365,7 +369,7 @@ constructor dependencies (HTTP clients, mail driver, S3 disk, etc.) are
 auto-wired.
 
 To enrich the per-record failure payload (e.g. attach the SKU from
-`state.baseData`), override `AbstractPipeline::buildFailureRecord()` in your
+`item.baseData`), override `AbstractPipeline::buildFailureRecord()` in your
 concrete pipeline:
 
 ```php
@@ -415,13 +419,11 @@ Skip from CI when network/credentials are unavailable:
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11/12 (only required for `SyncCommand` +
-  `MakePipeCommand` + `PipeServiceProvider`)
-- Lunar 1.3+ (only if you persist products into Lunar — the package itself
-  is Lunar-agnostic; persistence happens inside your own stages)
+- Laravel 11 / 12 (only required for `SyncCommand`, `MakePipeCommand` and
+  `PipeServiceProvider` — the artisan layer)
 
 The core (`Item`, `AbstractPipeline`, `AbstractDriver`, `PipelineRun`,
-`StageFailureException`) is plain PHP 8.2. Laravel is needed only for the
+`StageFailureException`) is plain PHP 8.2. Laravel is only needed for the
 optional artisan + service-provider layer.
 
 ## License

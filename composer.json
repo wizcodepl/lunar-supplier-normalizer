@@ -4,6 +4,11 @@
     "type": "library",
     "license": "MIT",
     "keywords": ["laravel", "pipeline", "etl", "stage", "driver", "import", "sync", "feed", "normalization"],
+    "homepage": "https://github.com/wizcodepl/laravel-pipe",
+    "support": {
+        "issues": "https://github.com/wizcodepl/laravel-pipe/issues",
+        "source": "https://github.com/wizcodepl/laravel-pipe"
+    },
     "authors": [
         {
             "name": "Wizcode",
