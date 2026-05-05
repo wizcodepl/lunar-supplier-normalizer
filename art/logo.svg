@@ -1,0 +1,13 @@
+<svg width="600" height="600" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_449_493)">
+<rect width="600" height="600" fill="#E24425"/>
+<circle cx="170" cy="300" r="70" fill="white"/>
+<path d="M500 300C500 338.66 468.66 370 430 370C391.34 370 360 338.66 360 300C360 261.34 391.34 230 430 230C468.66 230 500 261.34 500 300Z" fill="white"/>
+<rect x="-41" y="284" width="699" height="32" fill="white"/>
+</g>
+<defs>
+<clipPath id="clip0_449_493">
+<rect width="600" height="600" fill="white"/>
+</clipPath>
+</defs>
+</svg>

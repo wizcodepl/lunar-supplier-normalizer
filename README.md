@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="art/logo.svg" alt="Laravel Pipe" width="200">
+</p>
+
 # laravel-pipe
 
 [![Tests](https://github.com/wizcodepl/laravel-pipe/actions/workflows/tests.yml/badge.svg)](https://github.com/wizcodepl/laravel-pipe/actions/workflows/tests.yml)
